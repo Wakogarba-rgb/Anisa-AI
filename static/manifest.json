@@ -1,0 +1,10 @@
+{
+  "name": "ANISA AI Super App",
+  "short_name": "ANISA AI",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c0b4b",
+  "theme_color": "#321078",
+  "description": "Gargaaraa Kee Afaan Oromoo"
+}
