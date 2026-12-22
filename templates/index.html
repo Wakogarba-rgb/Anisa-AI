@@ -98,8 +98,17 @@
           </div>
           <div class="chat-welcome" id="intro"><div class="welcome-orb">✧</div><h2>Akkam! Nagaan dhuftan 👋</h2><p>Har'a maal irratti si gargaaru?</p><div class="examples"><button class="suggestion">Poisson regression naaf ibsi</button><button class="suggestion">Afaan Oromoo irraa gara English hiiki</button><button class="suggestion">CV professional naaf qopheessi</button></div></div>
           <div id="chat" class="chat-messages" aria-live="polite"></div>
-          <form id="chat-form" class="composer"><textarea id="message" rows="1" maxlength="5000" placeholder="Ergaa kee barreessi..." required></textarea><button id="send" type="submit">Ergi ↑</button></form>
-          <p class="chat-note">ANISA AI deebii dogoggoraa kennuu danda'a. Odeeffannoo murteessaa mirkaneeffadhu.</p>
+<form id="chat-form" class="composer">
+  <textarea id="message" rows="1" maxlength="5000"
+    placeholder="Ergaa kee barreessi..." required></textarea>
+
+  <button type="button" id="voice-input" title="Sagaleedhaan gaafadhu">
+    🎤
+  </button>
+
+  <button id="send" type="submit">Ergi ↑</button>
+</form>
+<p id="voice-status">🎙️ Microphone fayyadamuuf cuqaasi.</p>          <p class="chat-note">ANISA AI deebii dogoggoraa kennuu danda'a. Odeeffannoo murteessaa mirkaneeffadhu.</p>
         </div>
       </section>
 
