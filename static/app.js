@@ -78,7 +78,7 @@ function renderMessages(messages) {
   messages.forEach(item => addMessage(item.role === "user" ? "user" : "ai", item.content || ""));
   intro.style.display = messages.length ? "none" : "block";
 }
-function renderHistoryList() {
+function recognition.onend = () => {       listening = false;       voiceButton.textContent = "🎤";     };      recognition.start();   }); }  function speakAnswer(text) {   if (!("speechSynthesis" in window)) return;    window.speechSynthesis.cancel();    const speech = new SpeechSynthesisUtterance(text);   speech.lang = voiceLanguages[language.value] || "om-ET";   speech.rate = 0.95;    window.speechSynthesis.speak(speech); }() {
   const chats = readSavedChats();
   historyList.replaceChildren();
   historyEmpty.hidden = chats.length > 0;
