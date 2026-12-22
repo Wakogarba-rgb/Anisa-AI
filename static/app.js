@@ -160,7 +160,7 @@ form.addEventListener("submit", async event => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Tajaajilli yeroo ammaa hin hojjenne.");
-    addMessage("ai", data.answer);
+    speakAnswer(data.answer);
     history.push({role:"assistant", content:data.answer});
     saveCurrentChat();
   } catch(error) {
