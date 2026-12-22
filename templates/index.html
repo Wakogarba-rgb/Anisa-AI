@@ -1,343 +1,575 @@
-```html
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#26105f">
-  <meta name="description" content="ANISA AI Super App - Your multilingual AI assistant">
+  <meta name="description" content="ANISA AI - Your intelligent Afaan Oromoo AI assistant">
+  <title>ANISA AI | Your Intelligent Assistant</title>
+
   <link rel="manifest" href="/static/manifest.json">
-  <link rel="icon" href="/static/anisa-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
-  <title>ANISA AI Super App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
+
 <body>
-<div class="shell">
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="#" data-page="home">
-      <span class="brand-mark"><span>A</span><i>✦</i></span>
-      <span><b>ANISA <em>AI</em></b><small>SUPER APP</small></span>
-    </a>
-    <div class="side-label">MAIN MENU</div>
-    <nav class="nav">
-      <button class="nav-item active" data-page="home"><span>⌂</span> Home</button>
-      <button class="nav-item" data-page="ai"><span>✧</span> ANISA AI</button>
-      <button class="nav-item" data-page="shorts"><span>▣</span> ANISA Shorts</button>
-      <button class="nav-item" data-page="tv"><span>▶</span> ANISA TV</button>
-      <button class="nav-item" data-page="social"><span>♧</span> ANISA Social</button>
-      <button class="nav-item" data-page="learn"><span>▱</span> ANISA Learn</button>
-      <button class="nav-item" data-page="market"><span>▤</span> ANISA Market</button>
-      <button class="nav-item" data-page="wallet"><span>◈</span> ANISA Wallet</button>
-      <button class="nav-item" data-page="games"><span>♧</span> ANISA Games</button>
-    </nav>
-    <div class="sidebar-bottom">
-      <div class="mini-promo">
-        <span class="spark">✦</span>
-        <b>Think bigger.<br>Grow together.</b>
-        <small>Powered by ANISA AI</small>
+
+    <div class="brand">
+      <div class="brand-logo">A</div>
+      <div class="brand-text">
+        <strong>ANISA AI</strong>
+        <small>Your AI Companion</small>
       </div>
-      <button class="profile-mini" id="auth-open" type="button">
-        <div class="avatar" id="account-avatar">A</div>
-        <div>
-          <b id="account-name">Welcome</b>
-          <small id="account-status">Guest account · Sign in</small>
-        </div>
-        <span>•••</span>
-      </button>
     </div>
+
+    <div class="sidebar-label">MENU</div>
+
+    <nav class="navigation">
+      <button class="nav-item active" data-page="home">
+        <span>⌂</span> Home
+      </button>
+
+      <button class="nav-item" data-page="ai">
+        <span>✦</span> ANISA AI
+      </button>
+
+      <button class="nav-item" data-page="shorts">
+        <span>▶</span> ANISA Shorts
+      </button>
+
+      <button class="nav-item" data-page="tv">
+        <span>▣</span> ANISA TV
+      </button>
+
+      <button class="nav-item" data-page="social">
+        <span>◎</span> ANISA Social
+      </button>
+
+      <button class="nav-item" data-page="learn">
+        <span>▤</span> ANISA Learn
+      </button>
+
+      <button class="nav-item" data-page="market">
+        <span>◇</span> ANISA Market
+      </button>
+
+      <button class="nav-item" data-page="wallet">
+        <span>▰</span> ANISA Wallet
+      </button>
+
+      <button class="nav-item" data-page="games">
+        <span>♧</span> ANISA Games
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-label">ACCOUNT</div>
+
+      <button class="nav-item" id="auth-open">
+        <span>⇥</span> Login / Register
+      </button>
+
+      <button class="nav-item" id="profile-open">
+        <span>◉</span> My Profile
+      </button>
+
+      <div class="sidebar-footer">
+        <div class="footer-logo">A</div>
+        <div>
+          <strong>ANISA AI</strong>
+          <small>Version 2.2</small>
+        </div>
+      </div>
+    </div>
+
   </aside>
 
-  <main class="main">
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
     <header class="topbar">
-      <button class="mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
-      <div class="breadcrumb">
-        <span>ANISA AI</span><b>/</b><strong id="page-name">Home</strong>
+      <div class="topbar-left">
+        <button id="mobile-menu" class="icon-button" aria-label="Open menu">☰</button>
+        <div>
+          <h2 id="page-name">Home</h2>
+          <small>Your intelligent digital companion</small>
+        </div>
       </div>
-      <div class="top-actions">
-        <label class="language-select">🌐
-          <select id="language" aria-label="Response language">
-            <option value="en" selected>English (Default)</option>
-            <option value="auto">Auto detect</option>
-            <option value="om">Afaan Oromoo</option>
-            <option value="am">አማርኛ</option>
-            <option value="sw">Kiswahili</option>
-            <option value="ti">ትግርኛ</option>
-            <option value="ar">العربية</option>
-            <option value="fr">Français</option>
-            <option value="es">Español</option>
-          </select>
-        </label>
-        <button class="icon-button" title="Notifications">♧</button>
-        <button class="avatar small-avatar" id="profile-open" type="button">A</button>
+
+      <div class="topbar-right">
+        <select id="language" aria-label="Select language">
+          <option value="om">Afaan Oromoo</option>
+          <option value="am">Amharic</option>
+          <option value="en" selected>English</option>
+          <option value="sw">Swahili</option>
+          <option value="ti">Tigrinya</option>
+          <option value="ar">Arabic</option>
+          <option value="fr">French</option>
+          <option value="es">Spanish</option>
+        </select>
+
+        <button class="profile-button" id="profile-open-top" type="button">
+          <span>👤</span>
+        </button>
       </div>
     </header>
 
-    <div class="content">
+    <div class="content-area">
+
+      <!-- HOME PAGE -->
       <section class="page active" id="page-home">
-        <div class="hero">
-          <div class="hero-copy">
-            <div class="eyebrow"><span class="live-dot"></span> YOUR WORLD. ONE APP.</div>
-            <h1>Welcome to<br><span>ANISA AI</span> Super App</h1>
-            <p>Your multilingual AI assistant — Chat, Learn, Watch, Share & Grow.</p>
-            <div class="hero-buttons">
-              <button class="primary-btn" data-page="ai">Start with ANISA AI <b>→</b></button>
-              <button class="ghost-btn" data-page="shorts">Explore videos</button>
-            </div>
-            <div class="hero-langs">🌐 Afaan Oromoo <i>•</i> አማርኛ <i>•</i> English <i>•</i> More</div>
+
+        <div class="welcome-banner">
+          <div class="welcome-content">
+            <span class="eyebrow">WELCOME TO YOUR AI WORLD</span>
+            <h1>Meet Your Intelligent Assistant.</h1>
+            <p>
+              Think, create, learn and explore with ANISA AI.
+              Your digital world starts here.
+            </p>
+
+            <button class="primary-button" data-page="ai">
+              Start Chatting <span>→</span>
+            </button>
           </div>
-          <div class="hero-art">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="hero-logo">
-              <span class="crown">♛</span>
-              <span class="big-a">A</span>
-              <span class="swoosh"></span>
+
+          <div class="welcome-art">
+            <div class="ai-orb">
+              <span>✦</span>
             </div>
-            <div class="robot">
-              <div class="robot-ear left"></div>
-              <div class="robot-ear right"></div>
-              <div class="robot-face"><span>⌣</span><span>⌣</span><b>⌣</b></div>
-              <div class="robot-body">A</div>
-            </div>
-            <div class="float-chip chip-chat">✧ AI Chat</div>
-            <div class="float-chip chip-video">▶ Watch & Share</div>
           </div>
         </div>
 
         <div class="section-heading">
           <div>
-            <span class="eyebrow purple">DISCOVER ANISA</span>
-            <h2>Everything in one place</h2>
-            <p>Your favorite tools, connected together.</p>
+            <h2>Explore ANISA AI</h2>
+            <p>Everything you need in one place.</p>
           </div>
-          <span class="section-count">09 SERVICES</span>
         </div>
-        <div class="service-grid">
-          <button class="service-card c-ai" data-page="ai"><span class="service-icon">✧</span><b>ANISA AI</b><small>Ask anything · Translate</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-shorts" data-page="shorts"><span class="service-icon">▣</span><b>ANISA Shorts</b><small>Short videos · Create</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-tv" data-page="tv"><span class="service-icon">▶</span><b>ANISA TV</b><small>Watch · Discover</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-social" data-page="social"><span class="service-icon">♧</span><b>ANISA Social</b><small>Connect · Follow</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-learn" data-page="learn"><span class="service-icon">▱</span><b>ANISA Learn</b><small>Study · Grow</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-market" data-page="market"><span class="service-icon">▤</span><b>ANISA Market</b><small>Buy · Sell · Shop</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-wallet" data-page="wallet"><span class="service-icon">◈</span><b>ANISA Wallet</b><small>Payments · Earnings</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-games" data-page="games"><span class="service-icon">♧</span><b>ANISA Games</b><small>Play · Enjoy</small><span class="card-arrow">↗</span></button>
-          <button class="service-card c-more" data-page="social"><span class="service-icon">＋</span><b>More services</b><small>Explore what is next</small><span class="card-arrow">↗</span></button>
+
+        <div class="feature-grid">
+
+          <button class="feature-card" data-page="ai">
+            <div class="feature-icon purple">✦</div>
+            <h3>ANISA AI</h3>
+            <p>Ask questions and get intelligent answers.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="shorts">
+            <div class="feature-icon gold">▶</div>
+            <h3>ANISA Shorts</h3>
+            <p>Discover short video experiences.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="tv">
+            <div class="feature-icon blue">▣</div>
+            <h3>ANISA TV</h3>
+            <p>Your video and entertainment space.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="social">
+            <div class="feature-icon pink">◎</div>
+            <h3>ANISA Social</h3>
+            <p>Connect and share with others.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="learn">
+            <div class="feature-icon green">▤</div>
+            <h3>ANISA Learn</h3>
+            <p>Learn new skills and knowledge.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="market">
+            <div class="feature-icon orange">◇</div>
+            <h3>ANISA Market</h3>
+            <p>Explore products and services.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="wallet">
+            <div class="feature-icon blue">▰</div>
+            <h3>ANISA Wallet</h3>
+            <p>Your digital wallet space.</p>
+            <span>Explore →</span>
+          </button>
+
+          <button class="feature-card" data-page="games">
+            <div class="feature-icon purple">♧</div>
+            <h3>ANISA Games</h3>
+            <p>Enjoy games and entertainment.</p>
+            <span>Explore →</span>
+          </button>
+
         </div>
-        <div class="bottom-banner">
-          <div>
-            <span class="eyebrow">MADE FOR EVERYONE</span>
-            <h2>Smart. Simple. Multilingual.</h2>
-            <p>One digital home for learning, creativity and connection.</p>
-          </div>
-          <div class="banner-symbol">A<span>✦</span></div>
+
+        <div class="home-bottom">
+          <h2>Ready to get started?</h2>
+          <p>Ask ANISA AI anything and start exploring.</p>
+          <button class="primary-button" data-page="ai">Open ANISA AI →</button>
         </div>
+
       </section>
 
+      <!-- AI CHAT PAGE -->
       <section class="page" id="page-ai">
-        <div class="page-title">
-          <span class="eyebrow purple">YOUR SMART ASSISTANT</span>
-          <h1>ANISA AI Chat</h1>
-          <p>Ask your questions in your preferred language. ANISA AI is here to help.</p>
-        </div>
-        <div class="chat-panel">
-          <div class="chat-tools">
-            <button type="button" class="chat-tool primary-tool" id="new-chat">＋ New Chat</button>
-            <button type="button" class="chat-tool" id="toggle-history" aria-expanded="false">◷ Chat History</button>
-          </div>
-          <div class="history-panel" id="history-panel" hidden>
-            <div class="history-heading">
-              <strong>Previous Conversations</strong>
-              <span>Chat History</span>
-            </div>
-            <div id="history-list" class="history-list"></div>
-            <p class="history-empty" id="history-empty">No chat history yet.</p>
-          </div>
-          <div class="chat-welcome" id="intro">
-            <div class="welcome-orb">✧</div>
-            <h2>Hello! Welcome to ANISA AI. 👋</h2>
-            <p>How can I help you today?</p>
-            <div class="examples">
-              <button class="suggestion">Explain Poisson regression</button>
-              <button class="suggestion">Translate Afaan Oromoo into English</button>
-              <button class="suggestion">Help me prepare a professional CV</button>
-            </div>
-          </div>
-          <div id="chat" class="chat-messages" aria-live="polite"></div>
 
-          <div id="image-preview" class="image-preview" hidden>
-            <img id="selected-image" alt="Selected image">
-            <button type="button" id="remove-image" aria-label="Remove image">✕</button>
-          </div>
+        <div class="chat-layout">
 
-          <form id="chat-form" class="composer">
-            <input id="image-input" type="file" accept="image/*" hidden>
-            <button type="button" id="image-button" title="Choose an image" aria-label="Choose image">📷</button>
-            <textarea id="message" rows="1" maxlength="5000" placeholder="Type your message..." required></textarea>
-            <button type="button" id="voice-input" title="Ask by voice">🎤</button>
-            <button id="send" type="submit">Send ↑</button>
-          </form>
-          <p id="voice-status">🎙️ Click the microphone to speak.</p>
-          <p class="chat-note">ANISA AI may sometimes make mistakes. Please verify important information.</p>
+          <aside class="history-panel" id="history-panel">
+            <div class="history-header">
+              <h3>Chat History</h3>
+              <button id="new-chat" type="button">＋ New Chat</button>
+            </div>
+
+            <div id="history-list"></div>
+
+            <p id="history-empty">Your conversations will appear here.</p>
+          </aside>
+
+          <div class="chat-main">
+
+            <div class="chat-toolbar">
+              <div>
+                <h2>✦ ANISA AI</h2>
+                <small>Your intelligent assistant</small>
+              </div>
+
+              <button id="toggle-history" type="button" class="icon-button">
+                ☷
+              </button>
+            </div>
+
+            <div id="intro" class="chat-intro">
+              <div class="intro-symbol">✦</div>
+              <h1>Hello! Welcome to ANISA AI.</h1>
+              <p>How can I help you today?</p>
+
+              <div class="suggestion-list">
+                <button class="suggestion" type="button">
+                  Explain something to me
+                </button>
+
+                <button class="suggestion" type="button">
+                  Help me write a professional email
+                </button>
+
+                <button class="suggestion" type="button">
+                  Teach me something new
+                </button>
+
+                <button class="suggestion" type="button">
+                  Help me with research
+                </button>
+              </div>
+            </div>
+
+            <div id="chat" class="chat-messages"></div>
+
+            <div class="composer-area">
+
+              <div id="image-preview" hidden>
+                <img id="selected-image" alt="Selected image">
+                <button id="remove-image" type="button">×</button>
+              </div>
+
+              <form id="chat-form" class="composer">
+
+                <textarea
+                  id="message"
+                  rows="1"
+                  placeholder="Message ANISA AI..."
+                  required
+                ></textarea>
+
+                <div class="composer-actions">
+
+                  <div class="composer-tools">
+
+                    <button
+                      type="button"
+                      id="image-button"
+                      title="Upload image"
+                    >▧</button>
+
+                    <input
+                      type="file"
+                      id="image-input"
+                      accept="image/*"
+                      hidden
+                    >
+
+                    <button
+                      type="button"
+                      id="voice-input"
+                      title="Voice input"
+                    >🎙</button>
+
+                    <span id="voice-status"></span>
+
+                  </div>
+
+                  <button type="submit" id="send" class="send-button">
+                    Send ↑
+                  </button>
+
+                </div>
+
+              </form>
+
+              <p class="composer-note">
+                ANISA AI can make mistakes. Check important information.
+              </p>
+
+            </div>
+
+          </div>
         </div>
+
       </section>
 
+      <!-- SHORTS PAGE -->
       <section class="page" id="page-shorts">
-        <div class="page-title">
-          <span class="eyebrow purple">CREATE & DISCOVER</span>
-          <h1>ANISA Shorts</h1>
-          <p>Create short videos and share them with others.</p>
-        </div>
-        <div class="upload-panel">
-          <div class="upload-icon">＋</div>
+
+        <div class="section-heading">
           <div>
-            <h3>Share your first short</h3>
-            <p>You can preview a selected video here. Online uploads require server storage.</p>
-            <label class="primary-btn file-label">Choose a video<input id="short-file" type="file" accept="video/*" hidden></label>
+            <h1>ANISA Shorts</h1>
+            <p>Upload and preview your short videos.</p>
           </div>
         </div>
-        <div id="short-preview" class="preview-grid"></div>
-        <div class="empty-state">
-          <span>▣</span>
-          <h3>Your video feed starts here</h3>
-          <p>Public videos will appear when video uploads and hosting are available.</p>
+
+        <div class="upload-card">
+          <div class="upload-icon">▶</div>
+          <h2>Create your short video</h2>
+          <p>Select a video from your device to preview it.</p>
+
+          <label for="short-file" class="primary-button">
+            Select Video
+          </label>
+
+          <input
+            type="file"
+            id="short-file"
+            accept="video/*"
+            hidden
+          >
+
+          <div id="short-preview"></div>
         </div>
+
       </section>
 
+      <!-- TV PAGE -->
       <section class="page" id="page-tv">
-        <div class="page-title">
-          <span class="eyebrow purple">WATCH & EXPLORE</span>
+        <div class="page-hero">
+          <div class="feature-icon blue">▣</div>
           <h1>ANISA TV</h1>
-          <p>Your place to watch channels and long-form videos.</p>
+          <p>Your entertainment space.</p>
         </div>
-        <div class="tv-feature">
-          <div class="play-orb">▶</div>
-          <div>
-            <span class="eyebrow">COMING IN THE NEXT BUILD</span>
-            <h2>Your stories deserve a screen.</h2>
-            <p>Video channels, subscriptions, playlists and creator pages.</p>
+
+        <div class="empty-state">
+          <div>📺</div>
+          <h2>ANISA TV</h2>
+          <p>Video entertainment features will be added here.</p>
+        </div>
+      </section>
+
+      <!-- SOCIAL PAGE -->
+      <section class="page" id="page-social">
+        <div class="page-hero">
+          <div class="feature-icon pink">◎</div>
+          <h1>ANISA Social</h1>
+          <p>Connect, communicate and share.</p>
+        </div>
+
+        <div class="empty-state">
+          <div>🌍</div>
+          <h2>Your social space</h2>
+          <p>Social networking features will be developed here.</p>
+        </div>
+      </section>
+
+      <!-- LEARN PAGE -->
+      <section class="page" id="page-learn">
+        <div class="page-hero">
+          <div class="feature-icon green">▤</div>
+          <h1>ANISA Learn</h1>
+          <p>Learn, improve and grow every day.</p>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-icon purple">📚</div>
+            <h3>Learning</h3>
+            <p>Explore educational resources.</p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon gold">💡</div>
+            <h3>Knowledge</h3>
+            <p>Discover new ideas and skills.</p>
           </div>
         </div>
-        <div class="empty-state"><span>▶</span><h3>No videos yet</h3><p>Videos will appear when hosting and streaming are connected.</p></div>
       </section>
 
-      <section class="page" id="page-social">
-        <div class="page-title">
-          <span class="eyebrow purple">CONNECT WITH PEOPLE</span>
-          <h1>ANISA Social</h1>
-          <p>Connect with friends, creators and your community.</p>
-        </div>
-        <div class="feature-grid">
-          <div class="feature-tile"><span>♧</span><h3>Profiles & Follow</h3><p>Personal profiles and followers.</p></div>
-          <div class="feature-tile"><span>♡</span><h3>Posts & Comments</h3><p>Share ideas, photos and conversations.</p></div>
-          <div class="feature-tile"><span>✉</span><h3>Direct Messages</h3><p>Send private messages.</p></div>
-        </div>
-        <div class="coming-note">Social feed, accounts and messaging backend are planned for a future update.</div>
-      </section>
-
-      <section class="page" id="page-learn">
-        <div class="page-title">
-          <span class="eyebrow purple">LEARN SOMETHING NEW</span>
-          <h1>ANISA Learn</h1>
-          <p>Discover education, skills and new knowledge.</p>
-        </div>
-        <div class="feature-grid">
-          <div class="feature-tile"><span>∑</span><h3>Mathematics & Statistics</h3><p>Statistics, biostatistics and data science.</p></div>
-          <div class="feature-tile"><span>⌘</span><h3>Technology</h3><p>Python, AI, programming and digital skills.</p></div>
-          <div class="feature-tile"><span>文</span><h3>Languages</h3><p>Learn and translate multiple languages.</p></div>
-        </div>
-        <button class="primary-btn" data-page="ai">Ask ANISA AI to teach me →</button>
-      </section>
-
+      <!-- MARKET PAGE -->
       <section class="page" id="page-market">
-        <div class="page-title">
-          <span class="eyebrow purple">BUY & SELL</span>
+        <div class="page-hero">
+          <div class="feature-icon orange">◇</div>
           <h1>ANISA Market</h1>
-          <p id="market-desc">A convenient marketplace for the community.</p>
+          <p>Discover products and services.</p>
         </div>
-        <div class="market-hero"><span>▤</span><h2>Your marketplace, your community.</h2><p>Product listings, seller profiles, search and secure checkout.</p></div>
-        <div class="coming-note">Marketplace and payments require backend services, seller verification and payment integration.</div>
+
+        <div class="empty-state">
+          <div>🛍️</div>
+          <h2>ANISA Market</h2>
+          <p>Marketplace features will be developed here.</p>
+        </div>
       </section>
 
+      <!-- WALLET PAGE -->
       <section class="page" id="page-wallet">
-        <div class="page-title">
-          <span class="eyebrow purple">YOUR DIGITAL WALLET</span>
+        <div class="page-hero">
+          <div class="feature-icon blue">▰</div>
           <h1>ANISA Wallet</h1>
-          <p>A place to manage your payments and earnings.</p>
+          <p>Your digital wallet space.</p>
         </div>
-        <div class="wallet-card">
-          <span>ANISA WALLET</span>
-          <div class="wallet-chip">◈</div>
-          <h2>•••• •••• •••• 2026</h2>
-          <small>Wallet preview · Not connected to payments</small>
+
+        <div class="empty-state">
+          <div>💳</div>
+          <h2>Digital Wallet</h2>
+          <p>Wallet features will be developed here.</p>
         </div>
-        <div class="coming-note">A real wallet requires a licensed payment provider, security and compliance with local regulations.</div>
       </section>
 
+      <!-- GAMES PAGE -->
       <section class="page" id="page-games">
-        <div class="page-title">
-          <span class="eyebrow purple">PLAY & ENJOY</span>
+        <div class="page-hero">
+          <div class="feature-icon purple">♧</div>
           <h1>ANISA Games</h1>
-          <p>Enjoy simple games and entertainment.</p>
+          <p>Play, enjoy and have fun.</p>
         </div>
-        <div class="game-card">
-          <div class="game-emoji">🧩</div>
-          <div><h3>Daily Brain Challenge</h3><p>Brain games and quizzes are coming soon.</p></div>
-          <span class="coming-pill">COMING SOON</span>
+
+        <div class="empty-state">
+          <div>🎮</div>
+          <h2>Games coming soon</h2>
+          <p>Gaming features will be developed here.</p>
         </div>
       </section>
+
     </div>
 
-    <footer class="footer">
-      <span>© 2026 ANISA AI Super App</span>
-      <span>Your multilingual AI assistant</span>
-      <span class="secure">✦ Built for everyone</span>
+    <footer class="main-footer">
+      <span>© 2026 ANISA AI</span>
+      <span>Built for everyone, everywhere.</span>
     </footer>
+
   </main>
 </div>
 
-<!-- Register / Login / Profile -->
-<div class="auth-modal" id="auth-modal" hidden>
-  <div class="auth-backdrop" id="auth-backdrop"></div>
-  <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <button type="button" class="auth-close" id="auth-close" aria-label="Close">✕</button>
-    <div class="auth-brand">A<span>✦</span></div>
-    <h2 id="auth-title">Welcome to ANISA AI</h2>
-    <p id="auth-description">Sign in or create your ANISA AI account.</p>
+<!-- LOGIN / REGISTER MODAL -->
+<div id="auth-modal" hidden>
+
+  <div id="auth-backdrop"></div>
+
+  <div class="auth-card">
+
+    <button id="auth-close" type="button" aria-label="Close">×</button>
+
+    <div class="auth-brand">
+      <div class="brand-logo">A</div>
+      <h2>ANISA AI</h2>
+    </div>
+
+    <h2 id="auth-title">Welcome Back</h2>
+    <p id="auth-description">Sign in to your account.</p>
 
     <form id="auth-form">
+
       <div id="auth-name-wrap" hidden>
         <label for="auth-name">Full name</label>
-        <input id="auth-name" type="text" autocomplete="name" placeholder="Your full name">
+        <input
+          type="text"
+          id="auth-name"
+          placeholder="Your full name"
+        >
       </div>
-      <label for="auth-email">Email</label>
-      <input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" required>
+
+      <label for="auth-email">Email address</label>
+      <input
+        type="email"
+        id="auth-email"
+        placeholder="you@example.com"
+        required
+      >
+
       <label for="auth-password">Password</label>
-      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Your password" required>
-      <button type="submit" class="primary-btn" id="auth-submit">Sign in</button>
-      <p id="auth-message" role="status" aria-live="polite"></p>
+      <input
+        type="password"
+        id="auth-password"
+        placeholder="Enter your password"
+        required
+      >
+
+      <button type="submit" id="auth-submit">
+        Login
+      </button>
+
+      <p id="auth-message"></p>
+
     </form>
 
-    <button type="button" class="auth-switch" id="auth-switch">Create a new account</button>
+    <p class="auth-switch-text">
+      <span id="auth-switch">Create an account</span>
+    </p>
 
-    <div id="profile-details" hidden>
-      <div class="profile-info">
-        <div class="avatar" id="profile-avatar">A</div>
-        <div><strong id="profile-name">User</strong><p id="profile-email"></p></div>
-      </div>
-      <button type="button" class="chat-tool" id="auth-logout">Logout</button>
-    </div>
-  </section>
+  </div>
 </div>
 
+<!-- PROFILE MODAL -->
+<div id="profile-details" hidden>
+  <div class="profile-card">
+    <button id="profile-close" type="button">×</button>
+
+    <img
+      id="profile-avatar"
+      src=""
+      alt="Profile picture"
+    >
+
+    <h2 id="profile-name">My Profile</h2>
+    <p id="profile-email"></p>
+
+    <button id="auth-logout" type="button">
+      Logout
+    </button>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/static/app.js"></script>
+
 <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/static/sw.js");
-  });
-}
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/static/sw.js")
+        .catch(error => console.error("Service worker:", error));
+    });
+  }
 </script>
+
 </body>
 </html>
-```
