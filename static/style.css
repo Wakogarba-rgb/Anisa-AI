@@ -246,6 +246,18 @@
 
 #remove-image {
   position: absolute;
+   
+/* FIX: ANISA AI Login/Register modal */
+#auth-modal:not([hidden]) {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+#auth-modal[hidden] {
+  display: none !important;
+}
+
   right: -8px;
   top: -8px;
   width: 25px;
