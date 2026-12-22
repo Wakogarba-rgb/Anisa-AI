@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="om">
 <head>
@@ -30,24 +31,44 @@
       <button class="nav-item" data-page="games"><span>♧</span> ANISA Games</button>
     </nav>
     <div class="sidebar-bottom">
-      <div class="mini-promo"><span class="spark">✦</span><b>Think bigger.<br>Grow together.</b><small>Powered by ANISA AI</small></div>
-      <div class="profile-mini"><div class="avatar">A</div><div><b>Welcome</b><small>Guest account</small></div><span>•••</span></div>
+      <div class="mini-promo">
+        <span class="spark">✦</span>
+        <b>Think bigger.<br>Grow together.</b>
+        <small>Powered by ANISA AI</small>
+      </div>
+      <button class="profile-mini" id="auth-open" type="button">
+        <div class="avatar" id="account-avatar">A</div>
+        <div>
+          <b id="account-name">Welcome</b>
+          <small id="account-status">Guest account · Sign in</small>
+        </div>
+        <span>•••</span>
+      </button>
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
       <button class="mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
-      <div class="breadcrumb"><span>ANISA AI</span><b>/</b><strong id="page-name">Home</strong></div>
+      <div class="breadcrumb">
+        <span>ANISA AI</span><b>/</b><strong id="page-name">Home</strong>
+      </div>
       <div class="top-actions">
-        <label class="language-select">🌐 <select id="language" aria-label="Response language">
-          <option value="auto">Auto detect</option><option value="om">Afaan Oromoo</option>
-          <option value="am">አማርኛ</option><option value="en">English</option>
-          <option value="sw">Kiswahili</option><option value="ti">ትግርኛ</option>
-          <option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option>
-        </select></label>
+        <label class="language-select">🌐
+          <select id="language" aria-label="Response language">
+            <option value="auto">Auto detect</option>
+            <option value="om">Afaan Oromoo</option>
+            <option value="am">አማርኛ</option>
+            <option value="en">English</option>
+            <option value="sw">Kiswahili</option>
+            <option value="ti">ትግርኛ</option>
+            <option value="ar">العربية</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+          </select>
+        </label>
         <button class="icon-button" title="Notifications">♧</button>
-        <div class="avatar small-avatar">A</div>
+        <button class="avatar small-avatar" id="profile-open" type="button">A</button>
       </div>
     </header>
 
@@ -58,18 +79,39 @@
             <div class="eyebrow"><span class="live-dot"></span> YOUR WORLD. ONE APP.</div>
             <h1>Welcome to<br><span>ANISA AI</span> Super App</h1>
             <p>Gargaaraa Kee Afaan Oromoo — Chat, Learn, Watch, Share & Grow.</p>
-            <div class="hero-buttons"><button class="primary-btn" data-page="ai">Start with ANISA AI <b>→</b></button><button class="ghost-btn" data-page="shorts">Explore videos</button></div>
+            <div class="hero-buttons">
+              <button class="primary-btn" data-page="ai">Start with ANISA AI <b>→</b></button>
+              <button class="ghost-btn" data-page="shorts">Explore videos</button>
+            </div>
             <div class="hero-langs">🌐 Afaan Oromoo <i>•</i> አማርኛ <i>•</i> English <i>•</i> More</div>
           </div>
           <div class="hero-art">
-            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-            <div class="hero-logo"><span class="crown">♛</span><span class="big-a">A</span><span class="swoosh"></span></div>
-            <div class="robot"><div class="robot-ear left"></div><div class="robot-ear right"></div><div class="robot-face"><span>⌣</span><span>⌣</span><b>⌣</b></div><div class="robot-body">A</div></div>
-            <div class="float-chip chip-chat">✧ AI Chat</div><div class="float-chip chip-video">▶ Watch & Share</div>
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="hero-logo">
+              <span class="crown">♛</span>
+              <span class="big-a">A</span>
+              <span class="swoosh"></span>
+            </div>
+            <div class="robot">
+              <div class="robot-ear left"></div>
+              <div class="robot-ear right"></div>
+              <div class="robot-face"><span>⌣</span><span>⌣</span><b>⌣</b></div>
+              <div class="robot-body">A</div>
+            </div>
+            <div class="float-chip chip-chat">✧ AI Chat</div>
+            <div class="float-chip chip-video">▶ Watch & Share</div>
           </div>
         </div>
 
-        <div class="section-heading"><div><span class="eyebrow purple">DISCOVER ANISA</span><h2>Everything in one place</h2><p>Your favorite tools, connected together.</p></div><span class="section-count">09 SERVICES</span></div>
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow purple">DISCOVER ANISA</span>
+            <h2>Everything in one place</h2>
+            <p>Your favorite tools, connected together.</p>
+          </div>
+          <span class="section-count">09 SERVICES</span>
+        </div>
         <div class="service-grid">
           <button class="service-card c-ai" data-page="ai"><span class="service-icon">✧</span><b>ANISA AI</b><small>Ask anything · Translate</small><span class="card-arrow">↗</span></button>
           <button class="service-card c-shorts" data-page="shorts"><span class="service-icon">▣</span><b>ANISA Shorts</b><small>Short videos · Create</small><span class="card-arrow">↗</span></button>
@@ -81,83 +123,220 @@
           <button class="service-card c-games" data-page="games"><span class="service-icon">♧</span><b>ANISA Games</b><small>Play · Enjoy</small><span class="card-arrow">↗</span></button>
           <button class="service-card c-more" data-page="social"><span class="service-icon">＋</span><b>More services</b><small>Explore what is next</small><span class="card-arrow">↗</span></button>
         </div>
-        <div class="bottom-banner"><div><span class="eyebrow">MADE FOR EVERYONE</span><h2>Smart. Simple. Multilingual.</h2><p>One digital home for learning, creativity and connection.</p></div><div class="banner-symbol">A<span>✦</span></div></div>
+        <div class="bottom-banner">
+          <div>
+            <span class="eyebrow">MADE FOR EVERYONE</span>
+            <h2>Smart. Simple. Multilingual.</h2>
+            <p>One digital home for learning, creativity and connection.</p>
+          </div>
+          <div class="banner-symbol">A<span>✦</span></div>
+        </div>
       </section>
 
       <section class="page" id="page-ai">
-        <div class="page-title"><span class="eyebrow purple">YOUR SMART ASSISTANT</span><h1>ANISA AI Chat</h1><p>Gaaffii kee gaafadhu. Afaan kee filadhu yookaan ofumaan akka hubatu dhiisi.</p></div>
+        <div class="page-title">
+          <span class="eyebrow purple">YOUR SMART ASSISTANT</span>
+          <h1>ANISA AI Chat</h1>
+          <p>Gaaffii kee gaafadhu. Afaan kee filadhu yookaan ofumaan akka hubatu dhiisi.</p>
+        </div>
         <div class="chat-panel">
           <div class="chat-tools">
             <button type="button" class="chat-tool primary-tool" id="new-chat">＋ Marii haaraa</button>
             <button type="button" class="chat-tool" id="toggle-history" aria-expanded="false">◷ Seenaa marii</button>
           </div>
           <div class="history-panel" id="history-panel" hidden>
-            <div class="history-heading"><strong>Mariiwwan duraanii</strong><span>Kuusaa browser kana keessatti</span></div>
+            <div class="history-heading">
+              <strong>Mariiwwan duraanii</strong>
+              <span>Seenaa marii</span>
+            </div>
             <div id="history-list" class="history-list"></div>
             <p class="history-empty" id="history-empty">Ammaaf seenaa marii hin jiru.</p>
           </div>
-          <div class="chat-welcome" id="intro"><div class="welcome-orb">✧</div><h2>Akkam! Nagaan dhuftan 👋</h2><p>Har'a maal irratti si gargaaru?</p><div class="examples"><button class="suggestion">Poisson regression naaf ibsi</button><button class="suggestion">Afaan Oromoo irraa gara English hiiki</button><button class="suggestion">CV professional naaf qopheessi</button></div></div>
+          <div class="chat-welcome" id="intro">
+            <div class="welcome-orb">✧</div>
+            <h2>Akkam! Nagaan dhuftan 👋</h2>
+            <p>Har'a maal irratti si gargaaru?</p>
+            <div class="examples">
+              <button class="suggestion">Poisson regression naaf ibsi</button>
+              <button class="suggestion">Afaan Oromoo irraa gara English hiiki</button>
+              <button class="suggestion">CV professional naaf qopheessi</button>
+            </div>
+          </div>
           <div id="chat" class="chat-messages" aria-live="polite"></div>
-<form id="chat-form" class="composer">
-  <textarea id="message" rows="1" maxlength="5000"
-    placeholder="Ergaa kee barreessi..." required></textarea>
 
-  <button type="button" id="voice-input" title="Sagaleedhaan gaafadhu">
-    🎤
-  </button>
+          <div id="image-preview" class="image-preview" hidden>
+            <img id="selected-image" alt="Suuraa filatame">
+            <button type="button" id="remove-image" aria-label="Remove image">✕</button>
+          </div>
 
-  <button id="send" type="submit">Ergi ↑</button>
-</form>
-<p id="voice-status">🎙️ Microphone fayyadamuuf cuqaasi.</p>          <p class="chat-note">ANISA AI deebii dogoggoraa kennuu danda'a. Odeeffannoo murteessaa mirkaneeffadhu.</p>
+          <form id="chat-form" class="composer">
+            <input id="image-input" type="file" accept="image/*" hidden>
+            <button type="button" id="image-button" title="Suuraa filadhu" aria-label="Choose image">📷</button>
+            <textarea id="message" rows="1" maxlength="5000" placeholder="Ergaa kee barreessi..." required></textarea>
+            <button type="button" id="voice-input" title="Sagaleedhaan gaafadhu">🎤</button>
+            <button id="send" type="submit">Ergi ↑</button>
+          </form>
+          <p id="voice-status">🎙️ Microphone fayyadamuuf cuqaasi.</p>
+          <p class="chat-note">ANISA AI deebii dogoggoraa kennuu danda'a. Odeeffannoo murteessaa mirkaneeffadhu.</p>
         </div>
       </section>
 
       <section class="page" id="page-shorts">
-        <div class="page-title"><span class="eyebrow purple">CREATE & DISCOVER</span><h1>ANISA Shorts</h1><p>Viidiyoo gabaabaa uumuu fi namoota biroo waliin qooduu.</p></div>
-        <div class="upload-panel"><div class="upload-icon">＋</div><div><h3>Share your first short</h3><p>Filannoo viidiyoo kana keessatti preview qofa argita. Upload online fuulduratti server/storage barbaada.</p><label class="primary-btn file-label">Choose a video<input id="short-file" type="file" accept="video/*" hidden></label></div></div>
+        <div class="page-title">
+          <span class="eyebrow purple">CREATE & DISCOVER</span>
+          <h1>ANISA Shorts</h1>
+          <p>Viidiyoo gabaabaa uumuu fi namoota biroo waliin qooduu.</p>
+        </div>
+        <div class="upload-panel">
+          <div class="upload-icon">＋</div>
+          <div>
+            <h3>Share your first short</h3>
+            <p>Filannoo viidiyoo kana keessatti preview qofa argita. Upload online fuulduratti server/storage barbaada.</p>
+            <label class="primary-btn file-label">Choose a video<input id="short-file" type="file" accept="video/*" hidden></label>
+          </div>
+        </div>
         <div id="short-preview" class="preview-grid"></div>
-        <div class="empty-state"><span>▣</span><h3>Your video feed starts here</h3><p>Viidiyoon public ta'e yeroo backend upload fi video hosting ijaarru mul'ata.</p></div>
+        <div class="empty-state">
+          <span>▣</span>
+          <h3>Your video feed starts here</h3>
+          <p>Viidiyoon public ta'e yeroo backend upload fi video hosting ijaarru mul'ata.</p>
+        </div>
       </section>
 
       <section class="page" id="page-tv">
-        <div class="page-title"><span class="eyebrow purple">WATCH & EXPLORE</span><h1>ANISA TV</h1><p>Channel fi viidiyoo dheeraa daawwachuuf iddoo kee.</p></div>
-        <div class="tv-feature"><div class="play-orb">▶</div><div><span class="eyebrow">COMING IN THE NEXT BUILD</span><h2>Your stories deserve a screen.</h2><p>Video channels, subscriptions, playlists and creator pages.</p></div></div>
+        <div class="page-title">
+          <span class="eyebrow purple">WATCH & EXPLORE</span>
+          <h1>ANISA TV</h1>
+          <p>Channel fi viidiyoo dheeraa daawwachuuf iddoo kee.</p>
+        </div>
+        <div class="tv-feature">
+          <div class="play-orb">▶</div>
+          <div>
+            <span class="eyebrow">COMING IN THE NEXT BUILD</span>
+            <h2>Your stories deserve a screen.</h2>
+            <p>Video channels, subscriptions, playlists and creator pages.</p>
+          </div>
+        </div>
         <div class="empty-state"><span>▶</span><h3>No videos yet</h3><p>Video hosting fi streaming yeroo itti aanu walitti hidhaman booda content mul'ata.</p></div>
       </section>
 
       <section class="page" id="page-social">
-        <div class="page-title"><span class="eyebrow purple">CONNECT WITH PEOPLE</span><h1>ANISA Social</h1><p>Hiriyoota, creators fi hawaasa kee waliin wal qunnami.</p></div>
-        <div class="feature-grid"><div class="feature-tile"><span>♧</span><h3>Profiles & Follow</h3><p>Profile dhuunfaa fi hordoftoota.</p></div><div class="feature-tile"><span>♡</span><h3>Posts & Comments</h3><p>Yaada, suuraa fi marii qooduu.</p></div><div class="feature-tile"><span>✉</span><h3>Direct Messages</h3><p>Ergaa dhuunfaa erguu.</p></div></div>
+        <div class="page-title">
+          <span class="eyebrow purple">CONNECT WITH PEOPLE</span>
+          <h1>ANISA Social</h1>
+          <p>Hiriyoota, creators fi hawaasa kee waliin wal qunnami.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-tile"><span>♧</span><h3>Profiles & Follow</h3><p>Profile dhuunfaa fi hordoftoota.</p></div>
+          <div class="feature-tile"><span>♡</span><h3>Posts & Comments</h3><p>Yaada, suuraa fi marii qooduu.</p></div>
+          <div class="feature-tile"><span>✉</span><h3>Direct Messages</h3><p>Ergaa dhuunfaa erguu.</p></div>
+        </div>
         <div class="coming-note">Social feed, accounts fi messaging backend itti aanu keessatti ijaaramu.</div>
       </section>
 
       <section class="page" id="page-learn">
-        <div class="page-title"><span class="eyebrow purple">LEARN SOMETHING NEW</span><h1>ANISA Learn</h1><p>Barnoota, ogummaa fi beekumsa haaraa argadhu.</p></div>
-        <div class="feature-grid"><div class="feature-tile"><span>∑</span><h3>Mathematics & Statistics</h3><p>Statistics, biostatistics fi data science.</p></div><div class="feature-tile"><span>⌘</span><h3>Technology</h3><p>Python, AI, programming fi digital skills.</p></div><div class="feature-tile"><span>文</span><h3>Languages</h3><p>Afaanota hedduu barachuu fi hiikuu.</p></div></div>
+        <div class="page-title">
+          <span class="eyebrow purple">LEARN SOMETHING NEW</span>
+          <h1>ANISA Learn</h1>
+          <p>Barnoota, ogummaa fi beekumsa haaraa argadhu.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-tile"><span>∑</span><h3>Mathematics & Statistics</h3><p>Statistics, biostatistics fi data science.</p></div>
+          <div class="feature-tile"><span>⌘</span><h3>Technology</h3><p>Python, AI, programming fi digital skills.</p></div>
+          <div class="feature-tile"><span>文</span><h3>Languages</h3><p>Afaanota hedduu barachuu fi hiikuu.</p></div>
+        </div>
         <button class="primary-btn" data-page="ai">Ask ANISA AI to teach me →</button>
       </section>
 
       <section class="page" id="page-market">
-        <div class="page-title"><span class="eyebrow purple">BUY & SELL</span><h1>ANISA Market</h1><p id="market-desc">Bittaa fi gurgurtaa hawaasaaf mijataa ta'e.</p></div>
-        <div class="market-hero"><span>▤</span><h2>Your marketplace, your community.</h2><p>Product listings, seller profiles, search and secure checkout.</p></div><div class="coming-note">Marketplace fi kaffaltiin yeroo itti aanu backend, seller verification fi payment integration barbaadu.</div>
+        <div class="page-title">
+          <span class="eyebrow purple">BUY & SELL</span>
+          <h1>ANISA Market</h1>
+          <p id="market-desc">Bittaa fi gurgurtaa hawaasaaf mijataa ta'e.</p>
+        </div>
+        <div class="market-hero"><span>▤</span><h2>Your marketplace, your community.</h2><p>Product listings, seller profiles, search and secure checkout.</p></div>
+        <div class="coming-note">Marketplace fi kaffaltiin yeroo itti aanu backend, seller verification fi payment integration barbaadu.</div>
       </section>
 
       <section class="page" id="page-wallet">
-        <div class="page-title"><span class="eyebrow purple">YOUR DIGITAL WALLET</span><h1>ANISA Wallet</h1><p>Kaffaltii fi galii kee to'achuuf fuula qophaa'aa.</p></div>
-        <div class="wallet-card"><span>ANISA WALLET</span><div class="wallet-chip">◈</div><h2>•••• •••• •••• 2026</h2><small>Wallet preview · Not connected to payments</small></div><div class="coming-note">Wallet dhugaa hojjechuuf payment provider hayyama qabu, nageenya fi seera biyyaatti walii galuu barbaada.</div>
+        <div class="page-title">
+          <span class="eyebrow purple">YOUR DIGITAL WALLET</span>
+          <h1>ANISA Wallet</h1>
+          <p>Kaffaltii fi galii kee to'achuuf fuula qophaa'aa.</p>
+        </div>
+        <div class="wallet-card">
+          <span>ANISA WALLET</span>
+          <div class="wallet-chip">◈</div>
+          <h2>•••• •••• •••• 2026</h2>
+          <small>Wallet preview · Not connected to payments</small>
+        </div>
+        <div class="coming-note">Wallet dhugaa hojjechuuf payment provider hayyama qabu, nageenya fi seera biyyaatti walii galuu barbaada.</div>
       </section>
 
       <section class="page" id="page-games">
-        <div class="page-title"><span class="eyebrow purple">PLAY & ENJOY</span><h1>ANISA Games</h1><p>Taphoota xiqqoo fi bashannana.</p></div>
-        <div class="game-card"><div class="game-emoji">🧩</div><div><h3>Daily Brain Challenge</h3><p>Taphoota sammuu fi quiz fuulduratti dabalna.</p></div><span class="coming-pill">COMING SOON</span></div>
+        <div class="page-title">
+          <span class="eyebrow purple">PLAY & ENJOY</span>
+          <h1>ANISA Games</h1>
+          <p>Taphoota xiqqoo fi bashannana.</p>
+        </div>
+        <div class="game-card">
+          <div class="game-emoji">🧩</div>
+          <div><h3>Daily Brain Challenge</h3><p>Taphoota sammuu fi quiz fuulduratti dabalna.</p></div>
+          <span class="coming-pill">COMING SOON</span>
+        </div>
       </section>
     </div>
-    <footer class="footer"><span>© 2026 ANISA AI Super App</span><span>Gargaaraa Kee Afaan Oromoo</span><span class="secure">✦ Built for everyone</span></footer>
+
+    <footer class="footer">
+      <span>© 2026 ANISA AI Super App</span>
+      <span>Gargaaraa Kee Afaan Oromoo</span>
+      <span class="secure">✦ Built for everyone</span>
+    </footer>
   </main>
 </div>
+
+<!-- Register / Login / Profile -->
+<div class="auth-modal" id="auth-modal" hidden>
+  <div class="auth-backdrop" id="auth-backdrop"></div>
+  <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button type="button" class="auth-close" id="auth-close" aria-label="Close">✕</button>
+    <div class="auth-brand">A<span>✦</span></div>
+    <h2 id="auth-title">Welcome to ANISA AI</h2>
+    <p id="auth-description">Account kee bani yookaan seeni.</p>
+
+    <form id="auth-form">
+      <div id="auth-name-wrap" hidden>
+        <label for="auth-name">Maqaa guutuu</label>
+        <input id="auth-name" type="text" autocomplete="name" placeholder="Maqaa kee">
+      </div>
+      <label for="auth-email">Email</label>
+      <input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" required>
+      <label for="auth-password">Password</label>
+      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Password kee" required>
+      <button type="submit" class="primary-btn" id="auth-submit">Seeni</button>
+      <p id="auth-message" role="status" aria-live="polite"></p>
+    </form>
+
+    <button type="button" class="auth-switch" id="auth-switch">Account haaraa uumuu</button>
+
+    <div id="profile-details" hidden>
+      <div class="profile-info">
+        <div class="avatar" id="profile-avatar">A</div>
+        <div><strong id="profile-name">User</strong><p id="profile-email"></p></div>
+      </div>
+      <button type="button" class="chat-tool" id="auth-logout">Logout</button>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/static/app.js"></script>
 <script>
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/static/sw.js"));
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/static/sw.js");
+  });
+}
 </script>
 </body>
 </html>
