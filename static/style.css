@@ -18,3 +18,261 @@
 @media(max-width:1050px){.sidebar{width:220px}.hero-art{right:2%;transform:scale(.85);transform-origin:right center}.hero-copy{max-width:52%}.service-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.sidebar{position:fixed;z-index:20;left:-260px;top:0;bottom:0;transition:left .25s;width:250px}.sidebar.open{left:0;box-shadow:15px 0 40px #160a3955}.mobile-menu{display:block;border:0;background:#f1ebfa;color:#4a2385;border-radius:9px;width:35px;height:35px}.topbar{height:62px;padding:0 15px;gap:10px}.breadcrumb{margin-right:auto}.content{padding:18px 15px}.hero{padding:25px 22px;min-height:330px}.hero-copy{max-width:100%;z-index:3}.hero h1{font-size:30px}.hero p{max-width:290px}.hero-art{opacity:.35;right:-55px;transform:scale(.8)}.hero-buttons{position:relative}.hero-langs{max-width:280px;line-height:1.8}.service-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.service-card{min-height:106px;padding:13px}.section-heading h2{font-size:18px}.section-count{display:none}.bottom-banner{padding:16px}.banner-symbol{font-size:55px}.feature-grid{grid-template-columns:1fr}.top-actions{gap:7px}.language-select{padding:6px}.language-select select{max-width:92px}.icon-button{display:none}.footer{padding:15px;flex-wrap:wrap;gap:8px 15px}.footer .secure{margin-left:0}.chat-panel{padding:12px;min-height:550px}.chat-welcome{padding:18px 4px}.examples{gap:6px}.msg{max-width:95%}.upload-panel{align-items:flex-start;padding:17px}.page-title h1{font-size:25px}}
 @media(max-width:390px){.service-grid{grid-template-columns:1fr}.hero h1{font-size:27px}.hero-art{right:-100px}.breadcrumb{font-size:10px}.topbar{padding:0 10px}}
+
+/* =================================
+   ANISA AI 2.0 - AUTH & IMAGE DESIGN
+================================= */
+
+/* Account button */
+.profile-mini,
+#profile-button {
+  cursor: pointer;
+}
+
+#profile-button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border-radius: 12px;
+}
+
+#profile-button:hover {
+  background: #ffffff12;
+}
+
+/* Authentication modal */
+#auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+#auth-modal.open {
+  display: flex;
+}
+
+#auth-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #160a39bb;
+  backdrop-filter: blur(5px);
+}
+
+.auth-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 430px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 25px 80px #10052e55;
+}
+
+#auth-close {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  border: 0;
+  background: #f3eff9;
+  color: #49217e;
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  font-size: 19px;
+}
+
+#auth-title {
+  color: #321078;
+  font-size: 24px;
+  margin: 8px 0;
+}
+
+#auth-description {
+  color: #7d7890;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+#auth-form {
+  display: grid;
+  gap: 13px;
+}
+
+#auth-form label {
+  color: #49346b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#auth-form input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px;
+  border: 1px solid #e5ddec;
+  border-radius: 10px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+}
+
+#auth-form input:focus {
+  border-color: #7543b7;
+  box-shadow: 0 0 0 3px #7543b71a;
+}
+
+#auth-submit {
+  border: 0;
+  border-radius: 10px;
+  padding: 14px;
+  margin-top: 5px;
+  color: #32165f;
+  background: linear-gradient(135deg,#ffd95c,#efad20);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#auth-switch {
+  border: 0;
+  background: transparent;
+  color: #6634a5;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 12px;
+}
+
+#auth-message {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b438f;
+}
+
+/* Profile details */
+#profile-details {
+  text-align: center;
+  padding: 18px 0;
+}
+
+#profile-avatar {
+  width: 75px;
+  height: 75px;
+  margin: auto auto 12px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg,#ffd95c,#efad20);
+  color: #321078;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+#profile-name {
+  color: #321078;
+  font-size: 18px;
+}
+
+#profile-email {
+  color: #898197;
+  font-size: 12px;
+}
+
+#auth-logout {
+  border: 1px solid #eadce5;
+  background: #fff7f7;
+  color: #a33d4d;
+  padding: 11px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* Image upload and preview */
+#image-input {
+  display: none;
+}
+
+#image-button {
+  border: 1px solid #e5ddec;
+  background: #f8f5fc;
+  color: #56348a;
+  border-radius: 10px;
+  padding: 10px 13px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#image-button:hover {
+  background: #eee5fa;
+}
+
+#image-preview {
+  display: none;
+  position: relative;
+  width: fit-content;
+  max-width: 180px;
+  margin: 10px 0;
+  padding: 6px;
+  border: 1px solid #e5ddec;
+  border-radius: 12px;
+  background: #fff;
+}
+
+#image-preview.visible {
+  display: block;
+}
+
+#selected-image {
+  display: block;
+  max-width: 165px;
+  max-height: 130px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+#remove-image {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 50%;
+  background: #a83249;
+  color: white;
+  cursor: pointer;
+}
+
+/* Mobile adjustments */
+@media(max-width:480px) {
+  .auth-card {
+    padding: 23px 18px;
+    border-radius: 16px;
+  }
+
+  #auth-title {
+    font-size: 21px;
+  }
+
+  #image-preview {
+    max-width: 145px;
+  }
+
+  #selected-image {
+    max-width: 130px;
+  }
+}
