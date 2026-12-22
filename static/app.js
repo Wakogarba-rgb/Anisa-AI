@@ -1,6 +1,6 @@
-
+```javascript
 /* =====================================================
-   ANISA AI 2.0 - MAIN APPLICATION
+   ANISA AI 2.1 - MAIN APPLICATION
    ===================================================== */
 
 const $ = (id) => document.getElementById(id);
@@ -117,7 +117,7 @@ function openAuth(mode = "login") {
   const modal = $("auth-modal");
 
   if (!modal) {
-    console.error("ANISA AI: auth-modal hin argamne.");
+    console.error("ANISA AI: auth-modal not found.");
     return;
   }
 
@@ -137,10 +137,10 @@ function openAuth(mode = "login") {
 
   if ($("auth-description")) {
     $("auth-description").textContent = profileMode
-      ? "Account odeeffannoo kee."
+      ? "Manage your account information."
       : mode === "register"
-        ? "Account haaraa bani."
-        : "Email fi password keetiin seeni.";
+        ? "Create your new ANISA AI account."
+        : "Sign in using your email and password.";
   }
 
   if ($("auth-name-wrap")) {
@@ -161,7 +161,7 @@ function openAuth(mode = "login") {
 
   if ($("auth-submit")) {
     $("auth-submit").textContent =
-      mode === "register" ? "Account uumi" : "Seeni";
+      mode === "register" ? "Create account" : "Sign in";
   }
 
   if ($("auth-message")) {
@@ -214,7 +214,7 @@ $("auth-form")?.addEventListener("submit", async event => {
   if (!supabaseClient) {
     if (message) {
       message.textContent =
-        "Supabase hin walqabanne. Maaloo booda irra deebi'i.";
+        "Supabase is not connected. Please try again later.";
     }
     return;
   }
@@ -224,18 +224,18 @@ $("auth-form")?.addEventListener("submit", async event => {
   const fullName = $("auth-name")?.value.trim() || "";
 
   if (!email || !password) {
-    if (message) message.textContent = "Email fi password galchi.";
+    if (message) message.textContent = "Enter your email and password.";
     return;
   }
 
   if (authMode === "register" && !fullName) {
-    if (message) message.textContent = "Maqaa kee galchi.";
+    if (message) message.textContent = "Enter your full name.";
     return;
   }
 
   if (submit) {
     submit.disabled = true;
-    submit.textContent = "Mee eegi...";
+    submit.textContent = "Please wait...";
   }
 
   if (message) message.textContent = "";
@@ -266,12 +266,12 @@ $("auth-form")?.addEventListener("submit", async event => {
 
         if (message) {
           message.textContent =
-            "Account kee uumameera. Baga gammaddan!";
+            "Your account has been created successfully!";
         }
       } else {
         if (message) {
           message.textContent =
-            "Account uumameera. Email kee ilaaliitii mirkaneessi.";
+            "Your account has been created. Please check your email to verify it.";
         }
       }
     } else {
@@ -282,18 +282,18 @@ $("auth-form")?.addEventListener("submit", async event => {
 
       if (error) throw error;
 
-      if (message) message.textContent = "Milkaa'eera!";
+      if (message) message.textContent = "Login successful!";
       setTimeout(closeAuth, 700);
     }
   } catch (error) {
     if (message) {
-      message.textContent = error.message || "Dogoggorri uumame.";
+      message.textContent = error.message || "An error occurred.";
     }
   } finally {
     if (submit) {
       submit.disabled = false;
       submit.textContent =
-        authMode === "register" ? "Account uumi" : "Seeni";
+        authMode === "register" ? "Create account" : "Sign in";
     }
   }
 });
@@ -325,17 +325,17 @@ async function initializeSupabase() {
     const response = await fetch("/api/config");
 
     if (!response.ok) {
-      throw new Error("Configuration hin argamne.");
+      throw new Error("Configuration could not be loaded.");
     }
 
     const config = await response.json();
 
     if (!config.supabase_url || !config.supabase_key) {
-      throw new Error("Supabase configuration hin guutamne.");
+      throw new Error("Supabase configuration is incomplete.");
     }
 
     if (!window.supabase?.createClient) {
-      throw new Error("Supabase library hin fe'amne.");
+      throw new Error("Supabase library could not be loaded.");
     }
 
     supabaseClient = window.supabase.createClient(
@@ -442,7 +442,7 @@ function saveLocalHistory() {
 
   const title =
     currentMessages.find(item => item.role === "user")
-      ?.content?.slice(0, 45) || "Marii haaraa";
+      ?.content?.slice(0, 45) || "New conversation";
 
   const existing = history.findIndex(
     item => item.id === currentChatId
@@ -475,7 +475,7 @@ async function saveCloudHistory() {
   try {
     const title =
       currentMessages.find(item => item.role === "user")
-        ?.content?.slice(0, 45) || "Marii haaraa";
+        ?.content?.slice(0, 45) || "New conversation";
 
     const { error } = await supabaseClient
       .from("chat_history")
@@ -541,7 +541,7 @@ function renderHistory() {
 
     button.type = "button";
     button.className = "history-item";
-    button.textContent = item.title || "Marii haaraa";
+    button.textContent = item.title || "New conversation";
 
     button.addEventListener("click", () => {
       currentChatId = item.id;
@@ -597,7 +597,7 @@ async function sendChat(event) {
   const imageToSend = selectedImage;
 
   const displayMessage = imageToSend
-    ? message || "Suuraa kana ilaali."
+    ? message || "Please analyze this image."
     : message;
 
   addMessage("user", displayMessage);
@@ -606,10 +606,10 @@ async function sendChat(event) {
 
   if (sendButton) {
     sendButton.disabled = true;
-    sendButton.textContent = "Eegaa...";
+    sendButton.textContent = "Thinking...";
   }
 
-  const language = $("language")?.value || "auto";
+  const language = $("language")?.value || "en";
 
   try {
     let response;
@@ -618,7 +618,7 @@ async function sendChat(event) {
       const formData = new FormData();
 
       formData.append("image", imageToSend);
-      formData.append("message", message || "Suuraa kana ibsi.");
+      formData.append("message", message || "Please describe this image.");
       formData.append("language", language);
 
       response = await fetch("/api/analyze-image", {
@@ -649,11 +649,11 @@ async function sendChat(event) {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "AI deebii kennuu hin dandeenye.");
+      throw new Error(data.error || "ANISA AI could not generate a response.");
     }
 
     const answer =
-      data.answer || data.response || "Deebiin hin argamne.";
+      data.answer || data.response || "No response was received.";
 
     addMessage("assistant", answer);
 
@@ -662,12 +662,12 @@ async function sendChat(event) {
   } catch (error) {
     addMessage(
       "assistant",
-      "Dhiifama, rakkoon uumame: " + error.message
+      "Sorry, an error occurred: " + error.message
     );
   } finally {
     if (sendButton) {
       sendButton.disabled = false;
-      sendButton.textContent = "Ergi ↑";
+      sendButton.textContent = "Send ↑";
     }
 
     removeSelectedImage();
@@ -706,12 +706,12 @@ $("image-input")?.addEventListener("change", event => {
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    alert("Maaloo suuraa filadhu.");
+    alert("Please select an image.");
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    alert("Suuraan 5MB gadi ta'uu qaba.");
+    alert("The image must be smaller than 5MB.");
     event.target.value = "";
     return;
   }
@@ -761,7 +761,7 @@ if (SpeechRecognition) {
   recognition.onstart = () => {
     if ($("voice-status")) {
       $("voice-status").textContent =
-        "🎙️ Si dhaggeeffachaa jira...";
+        "🎙️ Listening...";
     }
   };
 
@@ -775,23 +775,21 @@ if (SpeechRecognition) {
 
     if ($("voice-status")) {
       $("voice-status").textContent =
-        "Sagaleen kee fudhatameera.";
+        "Your voice was received.";
     }
   };
 
   recognition.onerror = () => {
     if ($("voice-status")) {
       $("voice-status").textContent =
-        "Sagalee dhaggeeffachuu keessatti rakkoon uumame.";
+        "There was a problem recognizing your voice.";
     }
   };
 
   recognition.onend = () => {
-    if (
-      $("voice-status")?.textContent.includes("dhaggeeffachaa")
-    ) {
+    if ($("voice-status")?.textContent.includes("Listening")) {
       $("voice-status").textContent =
-        "🎙️ Microphone fayyadamuuf cuqaasi.";
+        "🎙️ Click the microphone to speak.";
     }
   };
 }
@@ -800,18 +798,28 @@ $("voice-input")?.addEventListener("click", () => {
   if (!recognition) {
     if ($("voice-status")) {
       $("voice-status").textContent =
-        "Browser kee voice recognition hin deeggaru.";
+        "Your browser does not support voice recognition.";
     }
     return;
   }
 
   try {
+    const language = $("language")?.value || "en";
+
     recognition.lang =
-      $("language")?.value === "om"
+      language === "om"
         ? "om-ET"
-        : $("language")?.value === "am"
+        : language === "am"
           ? "am-ET"
-          : "en-US";
+          : language === "sw"
+            ? "sw-KE"
+            : language === "fr"
+              ? "fr-FR"
+              : language === "es"
+                ? "es-ES"
+                : language === "ar"
+                  ? "ar-SA"
+                  : "en-US";
 
     recognition.start();
   } catch (error) {
@@ -830,7 +838,23 @@ function speakText(text) {
 
   const speech = new SpeechSynthesisUtterance(text);
 
-  speech.lang = "en-US";
+  const language = $("language")?.value || "en";
+
+  speech.lang =
+    language === "om"
+      ? "om-ET"
+      : language === "am"
+        ? "am-ET"
+        : language === "sw"
+          ? "sw-KE"
+          : language === "fr"
+            ? "fr-FR"
+            : language === "es"
+              ? "es-ES"
+              : language === "ar"
+                ? "ar-SA"
+                : "en-US";
+
   speech.rate = 0.95;
 
   window.speechSynthesis.speak(speech);
@@ -880,4 +904,5 @@ renderHistory();
 updateAccountUI();
 initializeSupabase();
 
-console.log("ANISA AI 2.0 is ready.");
+console.log("ANISA AI 2.1 is ready.");
+```
