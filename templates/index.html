@@ -1,11 +1,11 @@
-
+```html
 <!doctype html>
-<html lang="om">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26105f">
-  <meta name="description" content="ANISA AI Super App - Gargaaraa Kee Afaan Oromoo">
+  <meta name="description" content="ANISA AI Super App - Your multilingual AI assistant">
   <link rel="manifest" href="/static/manifest.json">
   <link rel="icon" href="/static/anisa-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
@@ -56,10 +56,10 @@
       <div class="top-actions">
         <label class="language-select">🌐
           <select id="language" aria-label="Response language">
+            <option value="en" selected>English (Default)</option>
             <option value="auto">Auto detect</option>
             <option value="om">Afaan Oromoo</option>
             <option value="am">አማርኛ</option>
-            <option value="en">English</option>
             <option value="sw">Kiswahili</option>
             <option value="ti">ትግርኛ</option>
             <option value="ar">العربية</option>
@@ -78,7 +78,7 @@
           <div class="hero-copy">
             <div class="eyebrow"><span class="live-dot"></span> YOUR WORLD. ONE APP.</div>
             <h1>Welcome to<br><span>ANISA AI</span> Super App</h1>
-            <p>Gargaaraa Kee Afaan Oromoo — Chat, Learn, Watch, Share & Grow.</p>
+            <p>Your multilingual AI assistant — Chat, Learn, Watch, Share & Grow.</p>
             <div class="hero-buttons">
               <button class="primary-btn" data-page="ai">Start with ANISA AI <b>→</b></button>
               <button class="ghost-btn" data-page="shorts">Explore videos</button>
@@ -137,47 +137,47 @@
         <div class="page-title">
           <span class="eyebrow purple">YOUR SMART ASSISTANT</span>
           <h1>ANISA AI Chat</h1>
-          <p>Gaaffii kee gaafadhu. Afaan kee filadhu yookaan ofumaan akka hubatu dhiisi.</p>
+          <p>Ask your questions in your preferred language. ANISA AI is here to help.</p>
         </div>
         <div class="chat-panel">
           <div class="chat-tools">
-            <button type="button" class="chat-tool primary-tool" id="new-chat">＋ Marii haaraa</button>
-            <button type="button" class="chat-tool" id="toggle-history" aria-expanded="false">◷ Seenaa marii</button>
+            <button type="button" class="chat-tool primary-tool" id="new-chat">＋ New Chat</button>
+            <button type="button" class="chat-tool" id="toggle-history" aria-expanded="false">◷ Chat History</button>
           </div>
           <div class="history-panel" id="history-panel" hidden>
             <div class="history-heading">
-              <strong>Mariiwwan duraanii</strong>
-              <span>Seenaa marii</span>
+              <strong>Previous Conversations</strong>
+              <span>Chat History</span>
             </div>
             <div id="history-list" class="history-list"></div>
-            <p class="history-empty" id="history-empty">Ammaaf seenaa marii hin jiru.</p>
+            <p class="history-empty" id="history-empty">No chat history yet.</p>
           </div>
           <div class="chat-welcome" id="intro">
             <div class="welcome-orb">✧</div>
-            <h2>Akkam! Nagaan dhuftan 👋</h2>
-            <p>Har'a maal irratti si gargaaru?</p>
+            <h2>Hello! Welcome to ANISA AI. 👋</h2>
+            <p>How can I help you today?</p>
             <div class="examples">
-              <button class="suggestion">Poisson regression naaf ibsi</button>
-              <button class="suggestion">Afaan Oromoo irraa gara English hiiki</button>
-              <button class="suggestion">CV professional naaf qopheessi</button>
+              <button class="suggestion">Explain Poisson regression</button>
+              <button class="suggestion">Translate Afaan Oromoo into English</button>
+              <button class="suggestion">Help me prepare a professional CV</button>
             </div>
           </div>
           <div id="chat" class="chat-messages" aria-live="polite"></div>
 
           <div id="image-preview" class="image-preview" hidden>
-            <img id="selected-image" alt="Suuraa filatame">
+            <img id="selected-image" alt="Selected image">
             <button type="button" id="remove-image" aria-label="Remove image">✕</button>
           </div>
 
           <form id="chat-form" class="composer">
             <input id="image-input" type="file" accept="image/*" hidden>
-            <button type="button" id="image-button" title="Suuraa filadhu" aria-label="Choose image">📷</button>
-            <textarea id="message" rows="1" maxlength="5000" placeholder="Ergaa kee barreessi..." required></textarea>
-            <button type="button" id="voice-input" title="Sagaleedhaan gaafadhu">🎤</button>
-            <button id="send" type="submit">Ergi ↑</button>
+            <button type="button" id="image-button" title="Choose an image" aria-label="Choose image">📷</button>
+            <textarea id="message" rows="1" maxlength="5000" placeholder="Type your message..." required></textarea>
+            <button type="button" id="voice-input" title="Ask by voice">🎤</button>
+            <button id="send" type="submit">Send ↑</button>
           </form>
-          <p id="voice-status">🎙️ Microphone fayyadamuuf cuqaasi.</p>
-          <p class="chat-note">ANISA AI deebii dogoggoraa kennuu danda'a. Odeeffannoo murteessaa mirkaneeffadhu.</p>
+          <p id="voice-status">🎙️ Click the microphone to speak.</p>
+          <p class="chat-note">ANISA AI may sometimes make mistakes. Please verify important information.</p>
         </div>
       </section>
 
@@ -185,13 +185,13 @@
         <div class="page-title">
           <span class="eyebrow purple">CREATE & DISCOVER</span>
           <h1>ANISA Shorts</h1>
-          <p>Viidiyoo gabaabaa uumuu fi namoota biroo waliin qooduu.</p>
+          <p>Create short videos and share them with others.</p>
         </div>
         <div class="upload-panel">
           <div class="upload-icon">＋</div>
           <div>
             <h3>Share your first short</h3>
-            <p>Filannoo viidiyoo kana keessatti preview qofa argita. Upload online fuulduratti server/storage barbaada.</p>
+            <p>You can preview a selected video here. Online uploads require server storage.</p>
             <label class="primary-btn file-label">Choose a video<input id="short-file" type="file" accept="video/*" hidden></label>
           </div>
         </div>
@@ -199,7 +199,7 @@
         <div class="empty-state">
           <span>▣</span>
           <h3>Your video feed starts here</h3>
-          <p>Viidiyoon public ta'e yeroo backend upload fi video hosting ijaarru mul'ata.</p>
+          <p>Public videos will appear when video uploads and hosting are available.</p>
         </div>
       </section>
 
@@ -207,7 +207,7 @@
         <div class="page-title">
           <span class="eyebrow purple">WATCH & EXPLORE</span>
           <h1>ANISA TV</h1>
-          <p>Channel fi viidiyoo dheeraa daawwachuuf iddoo kee.</p>
+          <p>Your place to watch channels and long-form videos.</p>
         </div>
         <div class="tv-feature">
           <div class="play-orb">▶</div>
@@ -217,33 +217,33 @@
             <p>Video channels, subscriptions, playlists and creator pages.</p>
           </div>
         </div>
-        <div class="empty-state"><span>▶</span><h3>No videos yet</h3><p>Video hosting fi streaming yeroo itti aanu walitti hidhaman booda content mul'ata.</p></div>
+        <div class="empty-state"><span>▶</span><h3>No videos yet</h3><p>Videos will appear when hosting and streaming are connected.</p></div>
       </section>
 
       <section class="page" id="page-social">
         <div class="page-title">
           <span class="eyebrow purple">CONNECT WITH PEOPLE</span>
           <h1>ANISA Social</h1>
-          <p>Hiriyoota, creators fi hawaasa kee waliin wal qunnami.</p>
+          <p>Connect with friends, creators and your community.</p>
         </div>
         <div class="feature-grid">
-          <div class="feature-tile"><span>♧</span><h3>Profiles & Follow</h3><p>Profile dhuunfaa fi hordoftoota.</p></div>
-          <div class="feature-tile"><span>♡</span><h3>Posts & Comments</h3><p>Yaada, suuraa fi marii qooduu.</p></div>
-          <div class="feature-tile"><span>✉</span><h3>Direct Messages</h3><p>Ergaa dhuunfaa erguu.</p></div>
+          <div class="feature-tile"><span>♧</span><h3>Profiles & Follow</h3><p>Personal profiles and followers.</p></div>
+          <div class="feature-tile"><span>♡</span><h3>Posts & Comments</h3><p>Share ideas, photos and conversations.</p></div>
+          <div class="feature-tile"><span>✉</span><h3>Direct Messages</h3><p>Send private messages.</p></div>
         </div>
-        <div class="coming-note">Social feed, accounts fi messaging backend itti aanu keessatti ijaaramu.</div>
+        <div class="coming-note">Social feed, accounts and messaging backend are planned for a future update.</div>
       </section>
 
       <section class="page" id="page-learn">
         <div class="page-title">
           <span class="eyebrow purple">LEARN SOMETHING NEW</span>
           <h1>ANISA Learn</h1>
-          <p>Barnoota, ogummaa fi beekumsa haaraa argadhu.</p>
+          <p>Discover education, skills and new knowledge.</p>
         </div>
         <div class="feature-grid">
-          <div class="feature-tile"><span>∑</span><h3>Mathematics & Statistics</h3><p>Statistics, biostatistics fi data science.</p></div>
-          <div class="feature-tile"><span>⌘</span><h3>Technology</h3><p>Python, AI, programming fi digital skills.</p></div>
-          <div class="feature-tile"><span>文</span><h3>Languages</h3><p>Afaanota hedduu barachuu fi hiikuu.</p></div>
+          <div class="feature-tile"><span>∑</span><h3>Mathematics & Statistics</h3><p>Statistics, biostatistics and data science.</p></div>
+          <div class="feature-tile"><span>⌘</span><h3>Technology</h3><p>Python, AI, programming and digital skills.</p></div>
+          <div class="feature-tile"><span>文</span><h3>Languages</h3><p>Learn and translate multiple languages.</p></div>
         </div>
         <button class="primary-btn" data-page="ai">Ask ANISA AI to teach me →</button>
       </section>
@@ -252,17 +252,17 @@
         <div class="page-title">
           <span class="eyebrow purple">BUY & SELL</span>
           <h1>ANISA Market</h1>
-          <p id="market-desc">Bittaa fi gurgurtaa hawaasaaf mijataa ta'e.</p>
+          <p id="market-desc">A convenient marketplace for the community.</p>
         </div>
         <div class="market-hero"><span>▤</span><h2>Your marketplace, your community.</h2><p>Product listings, seller profiles, search and secure checkout.</p></div>
-        <div class="coming-note">Marketplace fi kaffaltiin yeroo itti aanu backend, seller verification fi payment integration barbaadu.</div>
+        <div class="coming-note">Marketplace and payments require backend services, seller verification and payment integration.</div>
       </section>
 
       <section class="page" id="page-wallet">
         <div class="page-title">
           <span class="eyebrow purple">YOUR DIGITAL WALLET</span>
           <h1>ANISA Wallet</h1>
-          <p>Kaffaltii fi galii kee to'achuuf fuula qophaa'aa.</p>
+          <p>A place to manage your payments and earnings.</p>
         </div>
         <div class="wallet-card">
           <span>ANISA WALLET</span>
@@ -270,18 +270,18 @@
           <h2>•••• •••• •••• 2026</h2>
           <small>Wallet preview · Not connected to payments</small>
         </div>
-        <div class="coming-note">Wallet dhugaa hojjechuuf payment provider hayyama qabu, nageenya fi seera biyyaatti walii galuu barbaada.</div>
+        <div class="coming-note">A real wallet requires a licensed payment provider, security and compliance with local regulations.</div>
       </section>
 
       <section class="page" id="page-games">
         <div class="page-title">
           <span class="eyebrow purple">PLAY & ENJOY</span>
           <h1>ANISA Games</h1>
-          <p>Taphoota xiqqoo fi bashannana.</p>
+          <p>Enjoy simple games and entertainment.</p>
         </div>
         <div class="game-card">
           <div class="game-emoji">🧩</div>
-          <div><h3>Daily Brain Challenge</h3><p>Taphoota sammuu fi quiz fuulduratti dabalna.</p></div>
+          <div><h3>Daily Brain Challenge</h3><p>Brain games and quizzes are coming soon.</p></div>
           <span class="coming-pill">COMING SOON</span>
         </div>
       </section>
@@ -289,7 +289,7 @@
 
     <footer class="footer">
       <span>© 2026 ANISA AI Super App</span>
-      <span>Gargaaraa Kee Afaan Oromoo</span>
+      <span>Your multilingual AI assistant</span>
       <span class="secure">✦ Built for everyone</span>
     </footer>
   </main>
@@ -302,22 +302,22 @@
     <button type="button" class="auth-close" id="auth-close" aria-label="Close">✕</button>
     <div class="auth-brand">A<span>✦</span></div>
     <h2 id="auth-title">Welcome to ANISA AI</h2>
-    <p id="auth-description">Account kee bani yookaan seeni.</p>
+    <p id="auth-description">Sign in or create your ANISA AI account.</p>
 
     <form id="auth-form">
       <div id="auth-name-wrap" hidden>
-        <label for="auth-name">Maqaa guutuu</label>
-        <input id="auth-name" type="text" autocomplete="name" placeholder="Maqaa kee">
+        <label for="auth-name">Full name</label>
+        <input id="auth-name" type="text" autocomplete="name" placeholder="Your full name">
       </div>
       <label for="auth-email">Email</label>
       <input id="auth-email" type="email" autocomplete="email" placeholder="name@example.com" required>
       <label for="auth-password">Password</label>
-      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Password kee" required>
-      <button type="submit" class="primary-btn" id="auth-submit">Seeni</button>
+      <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Your password" required>
+      <button type="submit" class="primary-btn" id="auth-submit">Sign in</button>
       <p id="auth-message" role="status" aria-live="polite"></p>
     </form>
 
-    <button type="button" class="auth-switch" id="auth-switch">Account haaraa uumuu</button>
+    <button type="button" class="auth-switch" id="auth-switch">Create a new account</button>
 
     <div id="profile-details" hidden>
       <div class="profile-info">
@@ -340,3 +340,4 @@ if ("serviceWorker" in navigator) {
 </script>
 </body>
 </html>
+```
