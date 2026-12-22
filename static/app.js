@@ -1,6 +1,6 @@
-```javascript
+
 /* =====================================================
-   ANISA AI 2.1 - MAIN APPLICATION
+   ANISA AI 2.2 — MAIN APPLICATION
    ===================================================== */
 
 const $ = (id) => document.getElementById(id);
@@ -23,20 +23,13 @@ const names = {
   games: "ANISA Games"
 };
 
-/* =====================================================
-   APPLICATION STATE
-   ===================================================== */
-
 let supabaseClient = null;
 let currentUser = null;
-let currentSession = null;
+let currentImage = null;
+let chatHistory = [];
+let isRegistering = false;
 
-let currentMessages = [];
-let currentChatId = null;
-let selectedImage = null;
-let authMode = "login";
-
-const STORAGE_KEY = "anisa_ai_history";
+const STORAGE_KEY = "anisa_ai_chat_history";
 
 /* =====================================================
    PAGE NAVIGATION
@@ -69,457 +62,179 @@ $("mobile-menu")?.addEventListener("click", () => {
 });
 
 /* =====================================================
-   ACCOUNT UI
-   ===================================================== */
-
-function updateAccountUI() {
-  const name =
-    currentUser?.user_metadata?.full_name ||
-    currentUser?.email?.split("@")[0] ||
-    "Welcome";
-
-  const avatarLetter = name.charAt(0).toUpperCase();
-
-  if ($("account-name")) {
-    $("account-name").textContent = currentUser ? name : "Welcome";
-  }
-
-  if ($("account-status")) {
-    $("account-status").textContent = currentUser
-      ? "ANISA account"
-      : "Guest account · Sign in";
-  }
-
-  if ($("account-avatar")) {
-    $("account-avatar").textContent = avatarLetter;
-  }
-
-  if ($("profile-avatar")) {
-    $("profile-avatar").textContent = avatarLetter;
-  }
-
-  if ($("profile-name")) {
-    $("profile-name").textContent = name;
-  }
-
-  if ($("profile-email")) {
-    $("profile-email").textContent = currentUser?.email || "";
-  }
-}
-
-/* =====================================================
-   LOGIN / REGISTER / PROFILE
-   ===================================================== */
-
-function openAuth(mode = "login") {
-  authMode = mode;
-
-  const modal = $("auth-modal");
-
-  if (!modal) {
-    console.error("ANISA AI: auth-modal not found.");
-    return;
-  }
-
-  modal.hidden = false;
-  modal.classList.add("open");
-  modal.setAttribute("aria-hidden", "false");
-
-  const profileMode = mode === "profile" && !!currentUser;
-
-  if ($("auth-title")) {
-    $("auth-title").textContent = profileMode
-      ? "ANISA Profile"
-      : mode === "register"
-        ? "Create your account"
-        : "Welcome to ANISA AI";
-  }
-
-  if ($("auth-description")) {
-    $("auth-description").textContent = profileMode
-      ? "Manage your account information."
-      : mode === "register"
-        ? "Create your new ANISA AI account."
-        : "Sign in using your email and password.";
-  }
-
-  if ($("auth-name-wrap")) {
-    $("auth-name-wrap").hidden = mode !== "register";
-  }
-
-  if ($("auth-form")) {
-    $("auth-form").hidden = profileMode;
-  }
-
-  if ($("auth-switch")) {
-    $("auth-switch").hidden = profileMode;
-  }
-
-  if ($("profile-details")) {
-    $("profile-details").hidden = !profileMode;
-  }
-
-  if ($("auth-submit")) {
-    $("auth-submit").textContent =
-      mode === "register" ? "Create account" : "Sign in";
-  }
-
-  if ($("auth-message")) {
-    $("auth-message").textContent = "";
-  }
-
-  if (profileMode) updateAccountUI();
-}
-
-function closeAuth() {
-  const modal = $("auth-modal");
-  if (!modal) return;
-
-  modal.classList.remove("open");
-  modal.hidden = true;
-  modal.setAttribute("aria-hidden", "true");
-}
-
-$("auth-open")?.addEventListener("click", event => {
-  event.preventDefault();
-  openAuth(currentUser ? "profile" : "login");
-});
-
-$("profile-open")?.addEventListener("click", event => {
-  event.preventDefault();
-  openAuth(currentUser ? "profile" : "login");
-});
-
-$("auth-close")?.addEventListener("click", closeAuth);
-$("auth-backdrop")?.addEventListener("click", closeAuth);
-
-$("auth-switch")?.addEventListener("click", () => {
-  openAuth(authMode === "register" ? "login" : "register");
-});
-
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeAuth();
-});
-
-/* =====================================================
-   AUTH FORM SUBMISSION
-   ===================================================== */
-
-$("auth-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const message = $("auth-message");
-  const submit = $("auth-submit");
-
-  if (!supabaseClient) {
-    if (message) {
-      message.textContent =
-        "Supabase is not connected. Please try again later.";
-    }
-    return;
-  }
-
-  const email = $("auth-email")?.value.trim() || "";
-  const password = $("auth-password")?.value || "";
-  const fullName = $("auth-name")?.value.trim() || "";
-
-  if (!email || !password) {
-    if (message) message.textContent = "Enter your email and password.";
-    return;
-  }
-
-  if (authMode === "register" && !fullName) {
-    if (message) message.textContent = "Enter your full name.";
-    return;
-  }
-
-  if (submit) {
-    submit.disabled = true;
-    submit.textContent = "Please wait...";
-  }
-
-  if (message) message.textContent = "";
-
-  try {
-    if (authMode === "register") {
-      const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { full_name: fullName }
-        }
-      });
-
-      if (error) throw error;
-
-      if (data.user && data.session) {
-        const { error: profileError } = await supabaseClient
-          .from("profiles")
-          .upsert({
-            id: data.user.id,
-            full_name: fullName
-          });
-
-        if (profileError) {
-          console.warn("Profile:", profileError.message);
-        }
-
-        if (message) {
-          message.textContent =
-            "Your account has been created successfully!";
-        }
-      } else {
-        if (message) {
-          message.textContent =
-            "Your account has been created. Please check your email to verify it.";
-        }
-      }
-    } else {
-      const { error } = await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-      });
-
-      if (error) throw error;
-
-      if (message) message.textContent = "Login successful!";
-      setTimeout(closeAuth, 700);
-    }
-  } catch (error) {
-    if (message) {
-      message.textContent = error.message || "An error occurred.";
-    }
-  } finally {
-    if (submit) {
-      submit.disabled = false;
-      submit.textContent =
-        authMode === "register" ? "Create account" : "Sign in";
-    }
-  }
-});
-
-/* =====================================================
-   LOGOUT
-   ===================================================== */
-
-$("auth-logout")?.addEventListener("click", async () => {
-  if (!supabaseClient) return;
-
-  const { error } = await supabaseClient.auth.signOut();
-
-  if (error) {
-    alert(error.message);
-    return;
-  }
-
-  closeAuth();
-  newChat();
-});
-
-/* =====================================================
-   SUPABASE INITIALIZATION
-   ===================================================== */
-
-async function initializeSupabase() {
-  try {
-    const response = await fetch("/api/config");
-
-    if (!response.ok) {
-      throw new Error("Configuration could not be loaded.");
-    }
-
-    const config = await response.json();
-
-    if (!config.supabase_url || !config.supabase_key) {
-      throw new Error("Supabase configuration is incomplete.");
-    }
-
-    if (!window.supabase?.createClient) {
-      throw new Error("Supabase library could not be loaded.");
-    }
-
-    supabaseClient = window.supabase.createClient(
-      config.supabase_url,
-      config.supabase_key
-    );
-
-    const { data, error } = await supabaseClient.auth.getSession();
-
-    if (error) throw error;
-
-    currentSession = data.session;
-    currentUser = data.session?.user || null;
-
-    updateAccountUI();
-
-    if (currentUser) {
-      await loadCloudHistory();
-    }
-
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-      currentSession = session;
-      currentUser = session?.user || null;
-
-      updateAccountUI();
-
-      if (event === "SIGNED_IN") {
-        setTimeout(() => loadCloudHistory(), 0);
-      }
-
-      if (event === "SIGNED_OUT") {
-        currentMessages = [];
-        currentChatId = null;
-        renderChat();
-        renderHistory();
-      }
-    });
-
-    console.log("ANISA AI: Supabase connected.");
-
-  } catch (error) {
-    console.warn("Supabase:", error.message);
-    updateAccountUI();
-  }
-}
-
-/* =====================================================
-   CHAT DISPLAY
+   CHAT INTERFACE
    ===================================================== */
 
 const chat = $("chat");
-const intro = $("intro");
 const messageInput = $("message");
 const chatForm = $("chat-form");
-const sendButton = $("send");
-
-function renderChat() {
-  if (!chat) return;
-
-  chat.innerHTML = "";
-
-  currentMessages.forEach(message => {
-    const bubble = document.createElement("div");
-
-    bubble.className =
-      message.role === "user"
-        ? "message user-message"
-        : "message assistant-message";
-
-    const content = document.createElement("div");
-    content.textContent = message.content || "";
-
-    bubble.appendChild(content);
-    chat.appendChild(bubble);
-  });
-
-  if (intro) {
-    intro.style.display =
-      currentMessages.length === 0 ? "" : "none";
-  }
-
-  chat.scrollTop = chat.scrollHeight;
-}
+const intro = $("intro");
 
 function addMessage(role, content) {
-  currentMessages.push({ role, content });
-  renderChat();
+  const wrapper = document.createElement("div");
+  wrapper.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
+
+  const label = document.createElement("strong");
+  label.textContent = role === "user" ? "You" : "ANISA AI";
+
+  const body = document.createElement("div");
+  body.className = "message-content";
+  body.textContent = content;
+
+  wrapper.append(label, body);
+  chat?.appendChild(wrapper);
+
+  if (intro) intro.hidden = true;
+
+  chat?.scrollTo({
+    top: chat.scrollHeight,
+    behavior: "smooth"
+  });
 }
 
-/* =====================================================
-   LOCAL CHAT HISTORY
-   ===================================================== */
+function setLoading(loading) {
+  const send = $("send");
+  if (!send) return;
 
-function getLocalHistory() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  } catch {
-    return [];
+  send.disabled = loading;
+  send.textContent = loading ? "..." : "Ergi ↑";
+}
+
+function getLanguage() {
+  return $("language")?.value || "auto";
+}
+
+async function sendMessage(text) {
+  const prompt = (text || "").trim();
+
+  if (!prompt && !currentImage) {
+    messageInput?.focus();
+    return;
   }
-}
 
-function saveLocalHistory() {
-  const history = getLocalHistory();
-
-  const title =
-    currentMessages.find(item => item.role === "user")
-      ?.content?.slice(0, 45) || "New conversation";
-
-  const existing = history.findIndex(
-    item => item.id === currentChatId
-  );
-
-  const entry = {
-    id: currentChatId,
-    title,
-    messages: currentMessages,
-    updated_at: new Date().toISOString()
-  };
-
-  if (existing >= 0) {
-    history[existing] = entry;
-  } else {
-    history.unshift(entry);
+  if (prompt.length > 5000) {
+    alert("Ergaan kee dheerateera. Maaloo gabaabsi.");
+    return;
   }
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(history.slice(0, 50))
-  );
+  const previousImage = currentImage;
 
-  renderHistory();
-}
+  if (prompt) addMessage("user", prompt);
+  else if (previousImage) addMessage("user", "Suuraa ergame.");
 
-async function saveCloudHistory() {
-  if (!supabaseClient || !currentUser || !currentChatId) return;
+  const oldHistory = chatHistory.slice(-8);
+
+  chatHistory.push({
+    role: "user",
+    content: prompt || "Suuraa xiinxali."
+  });
+
+  if (messageInput) messageInput.value = "";
+
+  setLoading(true);
 
   try {
-    const title =
-      currentMessages.find(item => item.role === "user")
-        ?.content?.slice(0, 45) || "New conversation";
+    let response;
 
-    const { error } = await supabaseClient
-      .from("chat_history")
-      .upsert({
-        id: currentChatId,
-        user_id: currentUser.id,
-        title,
-        messages: currentMessages,
-        updated_at: new Date().toISOString()
+    if (previousImage) {
+      const formData = new FormData();
+      formData.append("image", previousImage);
+      formData.append("message", prompt);
+      formData.append("language", getLanguage());
+
+      response = await fetch("/api/analyze-image", {
+        method: "POST",
+        body: formData
       });
 
-    if (error) throw error;
-
-  } catch (error) {
-    console.warn("Cloud history:", error.message);
-  }
-}
-
-async function saveHistory() {
-  saveLocalHistory();
-  await saveCloudHistory();
-}
-
-async function loadCloudHistory() {
-  if (!supabaseClient || !currentUser) return;
-
-  try {
-    const { data, error } = await supabaseClient
-      .from("chat_history")
-      .select("*")
-      .eq("user_id", currentUser.id)
-      .order("updated_at", { ascending: false })
-      .limit(50);
-
-    if (error) throw error;
-
-    if (data) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      renderHistory();
+      clearSelectedImage();
+    } else {
+      response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: prompt,
+          language: getLanguage(),
+          history: oldHistory
+        })
+      });
     }
 
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Rakkoon uumameera.");
+    }
+
+    const answer = data.answer || "Deebiin hin argamne.";
+
+    addMessage("assistant", answer);
+
+    chatHistory.push({
+      role: "assistant",
+      content: answer
+    });
+
+    saveChatHistory();
+
   } catch (error) {
-    console.warn("History load:", error.message);
+    addMessage(
+      "assistant",
+      error.message || "Dhiifama, irra deebi'ii yaali."
+    );
+  } finally {
+    setLoading(false);
+    messageInput?.focus();
   }
+}
+
+chatForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await sendMessage(messageInput?.value || "");
+});
+
+messageInput?.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    chatForm?.requestSubmit();
+  }
+});
+
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => {
+    showPage("ai");
+    sendMessage(button.textContent.trim());
+  });
+});
+
+/* =====================================================
+   NEW CHAT
+   ===================================================== */
+
+$("new-chat")?.addEventListener("click", () => {
+  chatHistory = [];
+  if (chat) chat.innerHTML = "";
+  if (intro) intro.hidden = false;
+  if (messageInput) messageInput.value = "";
+
+  clearSelectedImage();
+  saveChatHistory();
+});
+
+/* =====================================================
+   CHAT HISTORY — LOCAL STORAGE
+   ===================================================== */
+
+function saveChatHistory() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
+  } catch (error) {
+    console.warn("History could not be saved:", error);
+  }
+
+  renderHistory();
 }
 
 function renderHistory() {
@@ -530,40 +245,44 @@ function renderHistory() {
 
   list.innerHTML = "";
 
-  const history = getLocalHistory();
-
-  if (empty) {
-    empty.style.display = history.length ? "none" : "";
+  if (!chatHistory.length) {
+    if (empty) empty.hidden = false;
+    return;
   }
 
-  history.forEach(item => {
-    const button = document.createElement("button");
+  if (empty) empty.hidden = true;
 
+  const conversations = [];
+
+  for (let i = 0; i < chatHistory.length; i += 2) {
+    const item = chatHistory[i];
+    if (item?.role === "user") conversations.push(item);
+  }
+
+  conversations.slice().reverse().forEach(item => {
+    const button = document.createElement("button");
     button.type = "button";
     button.className = "history-item";
-    button.textContent = item.title || "New conversation";
+    button.textContent = item.content.slice(0, 65);
 
     button.addEventListener("click", () => {
-      currentChatId = item.id;
-      currentMessages = item.messages || [];
-      renderChat();
+      if (messageInput) messageInput.value = item.content;
+      showPage("ai");
+      messageInput?.focus();
     });
 
     list.appendChild(button);
   });
 }
 
-function newChat() {
-  currentChatId = null;
-  currentMessages = [];
-  renderChat();
-
-  if (messageInput) messageInput.value = "";
-
-  removeSelectedImage();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  if (Array.isArray(saved)) chatHistory = saved;
+} catch {
+  chatHistory = [];
 }
 
-$("new-chat")?.addEventListener("click", newChat);
+renderHistory();
 
 $("toggle-history")?.addEventListener("click", () => {
   const panel = $("history-panel");
@@ -575,125 +294,10 @@ $("toggle-history")?.addEventListener("click", () => {
     "aria-expanded",
     String(!panel.hidden)
   );
-
-  renderHistory();
 });
 
 /* =====================================================
-   AI CHAT
-   ===================================================== */
-
-async function sendChat(event) {
-  event.preventDefault();
-
-  const message = messageInput?.value.trim() || "";
-
-  if (!message && !selectedImage) return;
-
-  if (!currentChatId) {
-    currentChatId = crypto.randomUUID();
-  }
-
-  const imageToSend = selectedImage;
-
-  const displayMessage = imageToSend
-    ? message || "Please analyze this image."
-    : message;
-
-  addMessage("user", displayMessage);
-
-  if (messageInput) messageInput.value = "";
-
-  if (sendButton) {
-    sendButton.disabled = true;
-    sendButton.textContent = "Thinking...";
-  }
-
-  const language = $("language")?.value || "en";
-
-  try {
-    let response;
-
-    if (imageToSend) {
-      const formData = new FormData();
-
-      formData.append("image", imageToSend);
-      formData.append("message", message || "Please describe this image.");
-      formData.append("language", language);
-
-      response = await fetch("/api/analyze-image", {
-        method: "POST",
-        headers: currentSession?.access_token
-          ? { Authorization: `Bearer ${currentSession.access_token}` }
-          : {},
-        body: formData
-      });
-
-    } else {
-      response = await fetch("/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(currentSession?.access_token
-            ? { Authorization: `Bearer ${currentSession.access_token}` }
-            : {})
-        },
-        body: JSON.stringify({
-          message,
-          language,
-          history: currentMessages.slice(-9, -1)
-        })
-      });
-    }
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "ANISA AI could not generate a response.");
-    }
-
-    const answer =
-      data.answer || data.response || "No response was received.";
-
-    addMessage("assistant", answer);
-
-    await saveHistory();
-
-  } catch (error) {
-    addMessage(
-      "assistant",
-      "Sorry, an error occurred: " + error.message
-    );
-  } finally {
-    if (sendButton) {
-      sendButton.disabled = false;
-      sendButton.textContent = "Send ↑";
-    }
-
-    removeSelectedImage();
-    messageInput?.focus();
-  }
-}
-
-chatForm?.addEventListener("submit", sendChat);
-
-/* =====================================================
-   SUGGESTIONS
-   ===================================================== */
-
-document.querySelectorAll(".suggestion").forEach(button => {
-  button.addEventListener("click", () => {
-    if (messageInput) {
-      messageInput.value = button.textContent.trim();
-    }
-
-    showPage("ai");
-    messageInput?.focus();
-  });
-});
-
-/* =====================================================
-   IMAGE SELECTION AND PREVIEW
+   IMAGE UPLOAD
    ===================================================== */
 
 $("image-button")?.addEventListener("click", () => {
@@ -702,47 +306,47 @@ $("image-button")?.addEventListener("click", () => {
 
 $("image-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
-
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    alert("Please select an image.");
+    alert("Maaloo suuraa filadhu.");
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    alert("The image must be smaller than 5MB.");
+    alert("Suuraan 5MB ol ta'uu hin qabu.");
     event.target.value = "";
     return;
   }
 
-  selectedImage = file;
+  currentImage = file;
 
-  $("selected-image").src = URL.createObjectURL(file);
-  $("image-preview").hidden = false;
+  const preview = $("image-preview");
+  const image = $("selected-image");
+
+  if (preview && image) {
+    image.src = URL.createObjectURL(file);
+    preview.hidden = false;
+  }
 });
 
-function removeSelectedImage() {
-  selectedImage = null;
+function clearSelectedImage() {
+  currentImage = null;
 
-  if ($("selected-image")?.src.startsWith("blob:")) {
-    URL.revokeObjectURL($("selected-image").src);
+  const preview = $("image-preview");
+  const image = $("selected-image");
+  const input = $("image-input");
+
+  if (image?.src.startsWith("blob:")) {
+    URL.revokeObjectURL(image.src);
   }
 
-  if ($("selected-image")) {
-    $("selected-image").removeAttribute("src");
-  }
-
-  if ($("image-preview")) {
-    $("image-preview").hidden = true;
-  }
-
-  if ($("image-input")) {
-    $("image-input").value = "";
-  }
+  if (preview) preview.hidden = true;
+  if (image) image.removeAttribute("src");
+  if (input) input.value = "";
 }
 
-$("remove-image")?.addEventListener("click", removeSelectedImage);
+$("remove-image")?.addEventListener("click", clearSelectedImage);
 
 /* =====================================================
    VOICE INPUT
@@ -760,67 +364,47 @@ if (SpeechRecognition) {
 
   recognition.onstart = () => {
     if ($("voice-status")) {
-      $("voice-status").textContent =
-        "🎙️ Listening...";
+      $("voice-status").textContent = "🎙️ Amma dubbachaa jirta...";
     }
   };
 
   recognition.onresult = event => {
-    const transcript = event.results[0][0].transcript;
+    const result = event.results[0][0].transcript;
 
     if (messageInput) {
       messageInput.value =
-        (messageInput.value + " " + transcript).trim();
-    }
-
-    if ($("voice-status")) {
-      $("voice-status").textContent =
-        "Your voice was received.";
+        `${messageInput.value} ${result}`.trim();
     }
   };
 
   recognition.onerror = () => {
     if ($("voice-status")) {
-      $("voice-status").textContent =
-        "There was a problem recognizing your voice.";
+      $("voice-status").textContent = "Sagaleen hin hojjenne. Irra deebi'i.";
     }
   };
 
   recognition.onend = () => {
-    if ($("voice-status")?.textContent.includes("Listening")) {
-      $("voice-status").textContent =
-        "🎙️ Click the microphone to speak.";
+    if ($("voice-status")) {
+      $("voice-status").textContent = "🎙️ Microphone fayyadamuuf cuqaasi.";
     }
   };
 }
 
 $("voice-input")?.addEventListener("click", () => {
   if (!recognition) {
-    if ($("voice-status")) {
-      $("voice-status").textContent =
-        "Your browser does not support voice recognition.";
-    }
+    alert("Browser kee voice recognition hin deeggaru. Chrome fayyadami.");
     return;
   }
 
+  recognition.lang =
+    getLanguage() === "om" ? "en-US" :
+    getLanguage() === "am" ? "am-ET" :
+    getLanguage() === "fr" ? "fr-FR" :
+    getLanguage() === "es" ? "es-ES" :
+    getLanguage() === "sw" ? "sw-KE" :
+    "en-US";
+
   try {
-    const language = $("language")?.value || "en";
-
-    recognition.lang =
-      language === "om"
-        ? "om-ET"
-        : language === "am"
-          ? "am-ET"
-          : language === "sw"
-            ? "sw-KE"
-            : language === "fr"
-              ? "fr-FR"
-              : language === "es"
-                ? "es-ES"
-                : language === "ar"
-                  ? "ar-SA"
-                  : "en-US";
-
     recognition.start();
   } catch (error) {
     console.warn(error);
@@ -837,45 +421,23 @@ function speakText(text) {
   window.speechSynthesis.cancel();
 
   const speech = new SpeechSynthesisUtterance(text);
-
-  const language = $("language")?.value || "en";
-
-  speech.lang =
-    language === "om"
-      ? "om-ET"
-      : language === "am"
-        ? "am-ET"
-        : language === "sw"
-          ? "sw-KE"
-          : language === "fr"
-            ? "fr-FR"
-            : language === "es"
-              ? "es-ES"
-              : language === "ar"
-                ? "ar-SA"
-                : "en-US";
-
-  speech.rate = 0.95;
+  speech.lang = getLanguage() === "om" ? "en-US" : getLanguage();
 
   window.speechSynthesis.speak(speech);
 }
 
 /* =====================================================
-   SHORT VIDEO PREVIEW
+   SHORTS — LOCAL VIDEO PREVIEW
    ===================================================== */
-
-let currentVideoUrl = null;
 
 $("short-file")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
-
   if (!file) return;
 
-  if (currentVideoUrl) {
-    URL.revokeObjectURL(currentVideoUrl);
+  if (!file.type.startsWith("video/")) {
+    alert("Maaloo video filadhu.");
+    return;
   }
-
-  currentVideoUrl = URL.createObjectURL(file);
 
   const preview = $("short-preview");
   if (!preview) return;
@@ -883,11 +445,10 @@ $("short-file")?.addEventListener("change", event => {
   preview.innerHTML = "";
 
   const video = document.createElement("video");
-
-  video.src = currentVideoUrl;
+  video.src = URL.createObjectURL(file);
   video.controls = true;
   video.playsInline = true;
-  video.style.width = "100%";
+  video.className = "short-video";
 
   const title = document.createElement("p");
   title.textContent = file.name;
@@ -896,13 +457,229 @@ $("short-file")?.addEventListener("change", event => {
 });
 
 /* =====================================================
+   AUTH MODAL
+   ===================================================== */
+
+function openAuth() {
+  const modal = $("auth-modal");
+  if (!modal) return;
+
+  modal.hidden = false;
+  $("profile-details").hidden = true;
+  $("auth-form").hidden = false;
+
+  setAuthMode(false);
+}
+
+function closeAuth() {
+  const modal = $("auth-modal");
+  if (modal) modal.hidden = true;
+}
+
+function setAuthMode(register) {
+  isRegistering = register;
+
+  $("auth-title").textContent = register
+    ? "Create your ANISA AI account"
+    : "Welcome to ANISA AI";
+
+  $("auth-description").textContent = register
+    ? "Account haaraa bani."
+    : "Email fi password keetiin seeni.";
+
+  $("auth-name-wrap").hidden = !register;
+  $("auth-name").required = register;
+
+  $("auth-submit").textContent = register
+    ? "Account Uumi"
+    : "Seeni";
+
+  $("auth-switch").textContent = register
+    ? "Account qabdaa? Seeni"
+    : "Account haaraa uumuu";
+
+  $("auth-message").textContent = "";
+}
+
+$("auth-open")?.addEventListener("click", openAuth);
+$("profile-open")?.addEventListener("click", openAuth);
+$("auth-close")?.addEventListener("click", closeAuth);
+$("auth-backdrop")?.addEventListener("click", closeAuth);
+
+$("auth-switch")?.addEventListener("click", () => {
+  setAuthMode(!isRegistering);
+});
+
+/* =====================================================
+   SUPABASE INITIALIZATION
+   ===================================================== */
+
+async function initializeSupabase() {
+  try {
+    const response = await fetch("/api/config");
+    const config = await response.json();
+
+    if (
+      !config.supabase_url ||
+      !config.supabase_key ||
+      !window.supabase
+    ) {
+      console.warn("Supabase configuration is unavailable.");
+      return;
+    }
+
+    supabaseClient = window.supabase.createClient(
+      config.supabase_url,
+      config.supabase_key
+    );
+
+    const { data } = await supabaseClient.auth.getSession();
+
+    currentUser = data.session?.user || null;
+    updateAccountUI();
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      updateAccountUI();
+    });
+
+  } catch (error) {
+    console.error("Supabase initialization error:", error);
+  }
+}
+
+/* =====================================================
+   LOGIN AND REGISTRATION
+   ===================================================== */
+
+$("auth-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!supabaseClient) {
+    $("auth-message").textContent =
+      "Supabase amma hin qophoofne. Mee booda yaali.";
+    return;
+  }
+
+  const email = $("auth-email").value.trim();
+  const password = $("auth-password").value;
+  const fullName = $("auth-name").value.trim();
+
+  const submit = $("auth-submit");
+  const status = $("auth-message");
+
+  submit.disabled = true;
+  submit.textContent = "Please wait...";
+
+  try {
+    let result;
+
+    if (isRegistering) {
+      result = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName
+          }
+        }
+      });
+    } else {
+      result = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+    }
+
+    if (result.error) throw result.error;
+
+    if (isRegistering && !result.data.session) {
+      status.textContent =
+        "Account uumameera. Email kee keessatti mirkaneessi.";
+    } else {
+      status.textContent = "Milkaa'eera!";
+      currentUser = result.data.user;
+      updateAccountUI();
+
+      setTimeout(closeAuth, 800);
+    }
+
+  } catch (error) {
+    status.textContent = error.message || "Rakkoon uumameera.";
+  } finally {
+    submit.disabled = false;
+    submit.textContent = isRegistering ? "Account Uumi" : "Seeni";
+  }
+});
+
+/* =====================================================
+   ACCOUNT UI AND PROFILE
+   ===================================================== */
+
+function updateAccountUI() {
+  const name = currentUser?.user_metadata?.full_name ||
+    currentUser?.email?.split("@")[0] ||
+    "Welcome";
+
+  $("account-name").textContent = currentUser ? name : "Welcome";
+  $("account-status").textContent = currentUser
+    ? currentUser.email
+    : "Guest account · Sign in";
+
+  $("account-avatar").textContent = name.charAt(0).toUpperCase();
+
+  $("profile-name").textContent = name;
+  $("profile-email").textContent = currentUser?.email || "";
+  $("profile-avatar").textContent = name.charAt(0).toUpperCase();
+}
+
+$("profile-open")?.addEventListener("dblclick", () => {
+  if (!currentUser) return;
+
+  $("auth-form").hidden = true;
+  $("auth-switch").hidden = true;
+  $("profile-details").hidden = false;
+
+  $("auth-title").textContent = "Your Profile";
+  $("auth-description").textContent = "Account information";
+  $("auth-modal").hidden = false;
+});
+
+$("auth-logout")?.addEventListener("click", async () => {
+  if (!supabaseClient) return;
+
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  currentUser = null;
+  updateAccountUI();
+
+  $("auth-form").hidden = false;
+  $("auth-switch").hidden = false;
+  $("profile-details").hidden = true;
+
+  closeAuth();
+});
+
+/* =====================================================
+   LANGUAGE
+   ===================================================== */
+
+$("language")?.addEventListener("change", () => {
+  console.log("ANISA AI language:", getLanguage());
+});
+
+/* =====================================================
    START APPLICATION
    ===================================================== */
 
-renderChat();
-renderHistory();
-updateAccountUI();
-initializeSupabase();
+document.addEventListener("DOMContentLoaded", () => {
+  showPage("home");
+  initializeSupabase();
+});
 
-console.log("ANISA AI 2.1 is ready.");
-```
+console.log("ANISA AI 2.2 is ready.");
