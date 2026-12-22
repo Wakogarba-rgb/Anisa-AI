@@ -24,6 +24,21 @@ const names = {
 };
 
 /* =====================================================
+   APPLICATION STATE
+   ===================================================== */
+
+let supabaseClient = null;
+let currentUser = null;
+let currentSession = null;
+
+let currentMessages = [];
+let currentChatId = null;
+let selectedImage = null;
+let authMode = "login";
+
+const STORAGE_KEY = "anisa_ai_history";
+
+/* =====================================================
    PAGE NAVIGATION
    ===================================================== */
 
@@ -49,87 +64,9 @@ navItems.forEach(item => {
   item.addEventListener("click", () => showPage(item.dataset.page));
 });
 
-document.querySelectorAll("[data-page]").forEach(item => {
-  item.addEventListener("click", () => {
-    showPage(item.dataset.page);
-  });
-});
-
 $("mobile-menu")?.addEventListener("click", () => {
   sidebar?.classList.toggle("open");
 });
-
-/* =====================================================
-   SUPABASE CONFIGURATION
-   ===================================================== */
-
-let supabaseClient = null;
-let currentUser = null;
-let currentSession = null;
-
-let currentMessages = [];
-let currentChatId = null;
-let selectedImage = null;
-
-async function initializeSupabase() {
-  try {
-    const response = await fetch("/api/config");
-
-    if (!response.ok) {
-      throw new Error("Configuration hin argamne.");
-    }
-
-    const config = await response.json();
-
-    if (!config.supabase_url || !config.supabase_key) {
-      throw new Error("Supabase configuration hin guutamne.");
-    }
-
-    if (!window.supabase?.createClient) {
-      throw new Error("Supabase library hin fe'amne.");
-    }
-
-    supabaseClient = window.supabase.createClient(
-      config.supabase_url,
-      config.supabase_key
-    );
-
-    const { data } = await supabaseClient.auth.getSession();
-
-    currentSession = data.session;
-    currentUser = data.session?.user || null;
-
-    updateAccountUI();
-
-    if (currentUser) {
-      await loadCloudHistory();
-    }
-
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-      currentSession = session;
-      currentUser = session?.user || null;
-
-      updateAccountUI();
-
-      if (event === "SIGNED_IN") {
-        setTimeout(() => loadCloudHistory(), 0);
-      }
-
-      if (event === "SIGNED_OUT") {
-        currentMessages = [];
-        currentChatId = null;
-        renderChat();
-        renderHistory();
-      }
-    });
-
-    console.log("ANISA AI: Supabase connected.");
-
-  } catch (error) {
-    console.warn("Supabase:", error.message);
-    updateAccountUI();
-  }
-}
 
 /* =====================================================
    ACCOUNT UI
@@ -174,53 +111,82 @@ function updateAccountUI() {
    LOGIN / REGISTER / PROFILE
    ===================================================== */
 
-let authMode = "login";
-
 function openAuth(mode = "login") {
   authMode = mode;
 
   const modal = $("auth-modal");
-  if (!modal) return;
+
+  if (!modal) {
+    console.error("ANISA AI: auth-modal hin argamne.");
+    return;
+  }
 
   modal.hidden = false;
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
 
   const profileMode = mode === "profile" && !!currentUser;
 
-  $("auth-title").textContent = profileMode
-    ? "ANISA Profile"
-    : mode === "register"
-      ? "Create your account"
-      : "Welcome to ANISA AI";
+  if ($("auth-title")) {
+    $("auth-title").textContent = profileMode
+      ? "ANISA Profile"
+      : mode === "register"
+        ? "Create your account"
+        : "Welcome to ANISA AI";
+  }
 
-  $("auth-description").textContent = profileMode
-    ? "Account odeeffannoo kee."
-    : mode === "register"
-      ? "Account haaraa bani."
-      : "Email fi password keetiin seeni.";
+  if ($("auth-description")) {
+    $("auth-description").textContent = profileMode
+      ? "Account odeeffannoo kee."
+      : mode === "register"
+        ? "Account haaraa bani."
+        : "Email fi password keetiin seeni.";
+  }
 
-  $("auth-name-wrap").hidden = mode !== "register";
-  $("auth-form").hidden = profileMode;
-  $("auth-switch").hidden = profileMode;
+  if ($("auth-name-wrap")) {
+    $("auth-name-wrap").hidden = mode !== "register";
+  }
 
-  $("profile-details").hidden = !profileMode;
+  if ($("auth-form")) {
+    $("auth-form").hidden = profileMode;
+  }
 
-  $("auth-submit").textContent =
-    mode === "register" ? "Account uumi" : "Seeni";
+  if ($("auth-switch")) {
+    $("auth-switch").hidden = profileMode;
+  }
 
-  $("auth-message").textContent = "";
+  if ($("profile-details")) {
+    $("profile-details").hidden = !profileMode;
+  }
+
+  if ($("auth-submit")) {
+    $("auth-submit").textContent =
+      mode === "register" ? "Account uumi" : "Seeni";
+  }
+
+  if ($("auth-message")) {
+    $("auth-message").textContent = "";
+  }
 
   if (profileMode) updateAccountUI();
 }
 
 function closeAuth() {
-  if ($("auth-modal")) $("auth-modal").hidden = true;
+  const modal = $("auth-modal");
+  if (!modal) return;
+
+  modal.classList.remove("open");
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
 }
 
-$("auth-open")?.addEventListener("click", () => {
+$("auth-open")?.addEventListener("click", event => {
+  event.preventDefault();
   openAuth(currentUser ? "profile" : "login");
 });
 
-$("profile-open")?.addEventListener("click", () => {
+$("profile-open")?.addEventListener("click", event => {
+  event.preventDefault();
   openAuth(currentUser ? "profile" : "login");
 });
 
@@ -231,25 +197,48 @@ $("auth-switch")?.addEventListener("click", () => {
   openAuth(authMode === "register" ? "login" : "register");
 });
 
-$("auth-form")?.addEventListener("submit", async (event) => {
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeAuth();
+});
+
+/* =====================================================
+   AUTH FORM SUBMISSION
+   ===================================================== */
+
+$("auth-form")?.addEventListener("submit", async event => {
   event.preventDefault();
 
+  const message = $("auth-message");
+  const submit = $("auth-submit");
+
   if (!supabaseClient) {
-    $("auth-message").textContent =
-      "Supabase hin walqabanne. Maaloo booda irra deebi'i.";
+    if (message) {
+      message.textContent =
+        "Supabase hin walqabanne. Maaloo booda irra deebi'i.";
+    }
     return;
   }
 
-  const email = $("auth-email").value.trim();
-  const password = $("auth-password").value;
-  const fullName = $("auth-name").value.trim();
+  const email = $("auth-email")?.value.trim() || "";
+  const password = $("auth-password")?.value || "";
+  const fullName = $("auth-name")?.value.trim() || "";
 
-  const submit = $("auth-submit");
+  if (!email || !password) {
+    if (message) message.textContent = "Email fi password galchi.";
+    return;
+  }
 
-  submit.disabled = true;
-  submit.textContent = "Mee eegi...";
+  if (authMode === "register" && !fullName) {
+    if (message) message.textContent = "Maqaa kee galchi.";
+    return;
+  }
 
-  $("auth-message").textContent = "";
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "Mee eegi...";
+  }
+
+  if (message) message.textContent = "";
 
   try {
     if (authMode === "register") {
@@ -257,50 +246,61 @@ $("auth-form")?.addEventListener("submit", async (event) => {
         email,
         password,
         options: {
-          data: {
-            full_name: fullName
-          }
+          data: { full_name: fullName }
         }
       });
 
       if (error) throw error;
 
       if (data.user && data.session) {
-        await supabaseClient.from("profiles").upsert({
-          id: data.user.id,
-          full_name: fullName
-        });
+        const { error: profileError } = await supabaseClient
+          .from("profiles")
+          .upsert({
+            id: data.user.id,
+            full_name: fullName
+          });
 
-        $("auth-message").textContent =
-          "Account kee uumameera. Baga gammaddan!";
+        if (profileError) {
+          console.warn("Profile:", profileError.message);
+        }
+
+        if (message) {
+          message.textContent =
+            "Account kee uumameera. Baga gammaddan!";
+        }
       } else {
-        $("auth-message").textContent =
-          "Account uumameera. Email kee ilaaliitii mirkaneessi.";
+        if (message) {
+          message.textContent =
+            "Account uumameera. Email kee ilaaliitii mirkaneessi.";
+        }
       }
-
     } else {
-      const { error } =
-        await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
 
       if (error) throw error;
 
-      $("auth-message").textContent = "Milkaa'eera!";
-
+      if (message) message.textContent = "Milkaa'eera!";
       setTimeout(closeAuth, 700);
     }
-
   } catch (error) {
-    $("auth-message").textContent =
-      error.message || "Dogoggorri uumame.";
+    if (message) {
+      message.textContent = error.message || "Dogoggorri uumame.";
+    }
   } finally {
-    submit.disabled = false;
-    submit.textContent =
-      authMode === "register" ? "Account uumi" : "Seeni";
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent =
+        authMode === "register" ? "Account uumi" : "Seeni";
+    }
   }
 });
+
+/* =====================================================
+   LOGOUT
+   ===================================================== */
 
 $("auth-logout")?.addEventListener("click", async () => {
   if (!supabaseClient) return;
@@ -315,6 +315,72 @@ $("auth-logout")?.addEventListener("click", async () => {
   closeAuth();
   newChat();
 });
+
+/* =====================================================
+   SUPABASE INITIALIZATION
+   ===================================================== */
+
+async function initializeSupabase() {
+  try {
+    const response = await fetch("/api/config");
+
+    if (!response.ok) {
+      throw new Error("Configuration hin argamne.");
+    }
+
+    const config = await response.json();
+
+    if (!config.supabase_url || !config.supabase_key) {
+      throw new Error("Supabase configuration hin guutamne.");
+    }
+
+    if (!window.supabase?.createClient) {
+      throw new Error("Supabase library hin fe'amne.");
+    }
+
+    supabaseClient = window.supabase.createClient(
+      config.supabase_url,
+      config.supabase_key
+    );
+
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if (error) throw error;
+
+    currentSession = data.session;
+    currentUser = data.session?.user || null;
+
+    updateAccountUI();
+
+    if (currentUser) {
+      await loadCloudHistory();
+    }
+
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      currentSession = session;
+      currentUser = session?.user || null;
+
+      updateAccountUI();
+
+      if (event === "SIGNED_IN") {
+        setTimeout(() => loadCloudHistory(), 0);
+      }
+
+      if (event === "SIGNED_OUT") {
+        currentMessages = [];
+        currentChatId = null;
+        renderChat();
+        renderHistory();
+      }
+    });
+
+    console.log("ANISA AI: Supabase connected.");
+
+  } catch (error) {
+    console.warn("Supabase:", error.message);
+    updateAccountUI();
+  }
+}
 
 /* =====================================================
    CHAT DISPLAY
@@ -362,8 +428,6 @@ function addMessage(role, content) {
 /* =====================================================
    LOCAL CHAT HISTORY
    ===================================================== */
-
-const STORAGE_KEY = "anisa_ai_history";
 
 function getLocalHistory() {
   try {
@@ -468,8 +532,9 @@ function renderHistory() {
 
   const history = getLocalHistory();
 
-  if (empty) empty.style.display =
-    history.length ? "none" : "";
+  if (empty) {
+    empty.style.display = history.length ? "none" : "";
+  }
 
   history.forEach(item => {
     const button = document.createElement("button");
@@ -521,7 +586,7 @@ $("toggle-history")?.addEventListener("click", () => {
 async function sendChat(event) {
   event.preventDefault();
 
-  const message = messageInput.value.trim();
+  const message = messageInput?.value.trim() || "";
 
   if (!message && !selectedImage) return;
 
@@ -537,9 +602,12 @@ async function sendChat(event) {
 
   addMessage("user", displayMessage);
 
-  messageInput.value = "";
-  sendButton.disabled = true;
-  sendButton.textContent = "Eegaa...";
+  if (messageInput) messageInput.value = "";
+
+  if (sendButton) {
+    sendButton.disabled = true;
+    sendButton.textContent = "Eegaa...";
+  }
 
   const language = $("language")?.value || "auto";
 
@@ -584,7 +652,8 @@ async function sendChat(event) {
       throw new Error(data.error || "AI deebii kennuu hin dandeenye.");
     }
 
-    const answer = data.answer || data.response || "Deebiin hin argamne.";
+    const answer =
+      data.answer || data.response || "Deebiin hin argamne.";
 
     addMessage("assistant", answer);
 
@@ -596,10 +665,13 @@ async function sendChat(event) {
       "Dhiifama, rakkoon uumame: " + error.message
     );
   } finally {
-    sendButton.disabled = false;
-    sendButton.textContent = "Ergi ↑";
+    if (sendButton) {
+      sendButton.disabled = false;
+      sendButton.textContent = "Ergi ↑";
+    }
+
     removeSelectedImage();
-    messageInput.focus();
+    messageInput?.focus();
   }
 }
 
@@ -611,9 +683,12 @@ chatForm?.addEventListener("submit", sendChat);
 
 document.querySelectorAll(".suggestion").forEach(button => {
   button.addEventListener("click", () => {
-    messageInput.value = button.textContent.trim();
+    if (messageInput) {
+      messageInput.value = button.textContent.trim();
+    }
+
     showPage("ai");
-    messageInput.focus();
+    messageInput?.focus();
   });
 });
 
@@ -684,25 +759,37 @@ if (SpeechRecognition) {
   recognition.interimResults = false;
 
   recognition.onstart = () => {
-    $("voice-status").textContent = "🎙️ Si dhaggeeffachaa jira...";
+    if ($("voice-status")) {
+      $("voice-status").textContent =
+        "🎙️ Si dhaggeeffachaa jira...";
+    }
   };
 
   recognition.onresult = event => {
     const transcript = event.results[0][0].transcript;
 
-    messageInput.value =
-      (messageInput.value + " " + transcript).trim();
+    if (messageInput) {
+      messageInput.value =
+        (messageInput.value + " " + transcript).trim();
+    }
 
-    $("voice-status").textContent = "Sagaleen kee fudhatameera.";
+    if ($("voice-status")) {
+      $("voice-status").textContent =
+        "Sagaleen kee fudhatameera.";
+    }
   };
 
   recognition.onerror = () => {
-    $("voice-status").textContent =
-      "Sagalee dhaggeeffachuu keessatti rakkoon uumame.";
+    if ($("voice-status")) {
+      $("voice-status").textContent =
+        "Sagalee dhaggeeffachuu keessatti rakkoon uumame.";
+    }
   };
 
   recognition.onend = () => {
-    if ($("voice-status").textContent.includes("dhaggeeffachaa")) {
+    if (
+      $("voice-status")?.textContent.includes("dhaggeeffachaa")
+    ) {
       $("voice-status").textContent =
         "🎙️ Microphone fayyadamuuf cuqaasi.";
     }
@@ -711,8 +798,10 @@ if (SpeechRecognition) {
 
 $("voice-input")?.addEventListener("click", () => {
   if (!recognition) {
-    $("voice-status").textContent =
-      "Browser kee voice recognition hin deeggaru.";
+    if ($("voice-status")) {
+      $("voice-status").textContent =
+        "Browser kee voice recognition hin deeggaru.";
+    }
     return;
   }
 
@@ -765,6 +854,8 @@ $("short-file")?.addEventListener("change", event => {
   currentVideoUrl = URL.createObjectURL(file);
 
   const preview = $("short-preview");
+  if (!preview) return;
+
   preview.innerHTML = "";
 
   const video = document.createElement("video");
