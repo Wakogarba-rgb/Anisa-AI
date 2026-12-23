@@ -1,6 +1,7 @@
 
 /* =========================================================
    ANISA AI 4.0 — COMPLETE APP.JS
+   English Default + Afaan Oromoo Option
    Chat, Supabase Auth, Profile, Avatar, Friends,
    Chat History, Voice, Image Upload and Shorts
    ========================================================= */
@@ -18,8 +19,63 @@ let currentConversationId = null;
 let selectedImageFile = null;
 let authMode = "login";
 let isSending = false;
+let recognition = null;
 
 const STORAGE_KEY = "anisa_ai_chat_history";
+const LANGUAGE_KEY = "anisa_language";
+
+const SUPPORTED_LANGUAGES = {
+  en: {
+    name: "English",
+    voice: "en-US"
+  },
+  om: {
+    name: "Afaan Oromoo",
+    voice: "om-ET"
+  },
+  am: {
+    name: "Amharic",
+    voice: "am-ET"
+  },
+  sw: {
+    name: "Swahili",
+    voice: "sw-KE"
+  },
+  ti: {
+    name: "Tigrinya",
+    voice: "ti-ET"
+  },
+  ar: {
+    name: "Arabic",
+    voice: "ar-SA"
+  },
+  fr: {
+    name: "French",
+    voice: "fr-FR"
+  },
+  es: {
+    name: "Spanish",
+    voice: "es-ES"
+  }
+};
+
+function getLanguage() {
+  const selected = $("language")?.value;
+  const saved = localStorage.getItem(LANGUAGE_KEY);
+
+  const language = selected || saved || "en";
+
+  return SUPPORTED_LANGUAGES[language]
+    ? language
+    : "en";
+}
+
+function getLanguageInstruction() {
+  const language = getLanguage();
+  const name = SUPPORTED_LANGUAGES[language].name;
+
+  return `Respond in ${name}. Use ${name} as the primary response language unless the user explicitly requests another language.`;
+}
 
 /* =========================
    2. HELPERS
@@ -256,9 +312,13 @@ function renderChatHistory() {
   button.type = "button";
   button.className = "history-item";
   button.textContent =
-    firstMessage?.content?.slice(0, 35) || "New conversation";
+    firstMessage?.content?.slice(0, 35) ||
+    "New conversation";
 
-  button.addEventListener("click", renderMessages);
+  button.addEventListener("click", () => {
+    renderMessages();
+    $("history-panel")?.classList.remove("open");
+  });
 
   list.appendChild(button);
 }
@@ -298,7 +358,7 @@ async function sendMessage(event) {
   const text = input?.value.trim() || "";
 
   if (!text && !selectedImageFile) {
-    showStatus("Ergaa yookaan suuraa galchi.", "error");
+    showStatus("Please enter a message or select an image.", "error");
     return;
   }
 
@@ -314,6 +374,7 @@ async function sendMessage(event) {
 
   try {
     const imageFile = selectedImageFile;
+    const previousHistory = [...chatHistory];
 
     let imageData = null;
 
@@ -336,6 +397,8 @@ async function sendMessage(event) {
 
     clearSelectedImage();
 
+    const language = getLanguage();
+
     let response;
 
     if (imageFile) {
@@ -343,11 +406,17 @@ async function sendMessage(event) {
 
       formData.append("image", imageFile);
       formData.append("message", text);
+      formData.append("language", language);
+      formData.append(
+        "language_instruction",
+        getLanguageInstruction()
+      );
 
       response = await fetch("/api/analyze-image", {
         method: "POST",
         body: formData
       });
+
     } else {
       response = await fetch("/api/chat", {
         method: "POST",
@@ -356,8 +425,9 @@ async function sendMessage(event) {
         },
         body: JSON.stringify({
           message: text,
-          history: chatHistory
-            .slice(0, -1)
+          language,
+          language_instruction: getLanguageInstruction(),
+          history: previousHistory
             .slice(-10)
             .map(({ role, content }) => ({
               role,
@@ -377,13 +447,15 @@ async function sendMessage(event) {
       data = JSON.parse(rawResponse);
     } catch {
       throw new Error(
-        "Deebiin serverii sirrii miti. Backend ilaali."
+        "Invalid server response. Please check the backend."
       );
     }
 
     if (!response.ok) {
       throw new Error(
-        data.error || data.message || "Server error"
+        data.error ||
+        data.message ||
+        "Server error"
       );
     }
 
@@ -392,7 +464,7 @@ async function sendMessage(event) {
       data.response ||
       data.message ||
       data.answer ||
-      "Deebii argachuun hin danda'amne.";
+      "I could not generate a response.";
 
     chatHistory.push({
       id: makeId(),
@@ -413,11 +485,12 @@ async function sendMessage(event) {
     chatHistory.push({
       id: makeId(),
       role: "assistant",
-      content: `Dogoggorri uumame: ${error.message}`
+      content: `Error: ${error.message}`
     });
 
     saveLocalHistory();
     renderMessages();
+    renderChatHistory();
 
     showStatus(error.message, "error");
 
@@ -461,6 +534,7 @@ async function saveConversationToSupabase() {
     if (error) {
       console.warn("Chat history save:", error.message);
     }
+
   } catch (error) {
     console.error("Save conversation error:", error);
   }
@@ -475,7 +549,9 @@ function readImageAsDataURL(file) {
     const reader = new FileReader();
 
     reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
+    reader.onerror = () => reject(
+      new Error("Could not read the selected image.")
+    );
 
     reader.readAsDataURL(file);
   });
@@ -486,18 +562,19 @@ function clearSelectedImage() {
 
   const preview = $("image-preview");
   const input = $("image-input");
+  const image = $("selected-image");
 
   if (preview) {
     preview.hidden = true;
-
-    const image = $("selected-image");
-
-    if (image) {
-      image.removeAttribute("src");
-    }
   }
 
-  if (input) input.value = "";
+  if (image) {
+    image.removeAttribute("src");
+  }
+
+  if (input) {
+    input.value = "";
+  }
 }
 
 $("image-button")?.addEventListener("click", () => {
@@ -510,7 +587,14 @@ $("image-input")?.addEventListener("change", (event) => {
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    showStatus("Faayiliin suuraa ta'uu qaba.", "error");
+    showStatus("Please select an image file.", "error");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    showStatus("Image must be smaller than 10MB.", "error");
+    event.target.value = "";
     return;
   }
 
@@ -520,7 +604,15 @@ $("image-input")?.addEventListener("change", (event) => {
   const image = $("selected-image");
 
   if (preview && image) {
-    image.src = URL.createObjectURL(file);
+    if (image.dataset.objectUrl) {
+      URL.revokeObjectURL(image.dataset.objectUrl);
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+
+    image.src = objectUrl;
+    image.dataset.objectUrl = objectUrl;
+
     preview.hidden = false;
   }
 });
@@ -530,8 +622,6 @@ $("remove-image")?.addEventListener("click", clearSelectedImage);
 /* =========================
    9. VOICE INPUT
 ========================= */
-
-let recognition = null;
 
 function setupVoiceInput() {
   const SpeechRecognition =
@@ -544,11 +634,12 @@ function setupVoiceInput() {
 
   recognition.continuous = false;
   recognition.interimResults = false;
-  recognition.lang = "om-ET";
+  recognition.lang =
+    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
 
   recognition.onstart = () => {
     if ($("voice-status")) {
-      $("voice-status").textContent = "Dhaggeeffachaa jira...";
+      $("voice-status").textContent = "Listening...";
     }
   };
 
@@ -561,8 +652,9 @@ function setupVoiceInput() {
     }
   };
 
-  recognition.onerror = () => {
-    showStatus("Sagalee hubachuun hin milkoofne.", "error");
+  recognition.onerror = (event) => {
+    console.error("Voice recognition error:", event.error);
+    showStatus("Voice recognition failed.", "error");
   };
 
   recognition.onend = () => {
@@ -577,16 +669,19 @@ setupVoiceInput();
 $("voice-input")?.addEventListener("click", () => {
   if (!recognition) {
     showStatus(
-      "Browser kee voice recognition hin deeggaru.",
+      "Your browser does not support voice recognition.",
       "error"
     );
     return;
   }
 
+  recognition.lang =
+    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
+
   try {
     recognition.start();
   } catch (error) {
-    console.warn("Voice already running:", error);
+    console.warn("Voice recognition:", error);
   }
 });
 
@@ -601,7 +696,9 @@ function speakText(text) {
 
   const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.lang = "en-US";
+  utterance.lang =
+    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
+
   utterance.rate = 1;
 
   window.speechSynthesis.speak(utterance);
@@ -617,7 +714,8 @@ $("short-file")?.addEventListener("change", (event) => {
   if (!file) return;
 
   if (!file.type.startsWith("video/")) {
-    showStatus("Faayiliin video ta'uu qaba.", "error");
+    showStatus("Please select a video file.", "error");
+    event.target.value = "";
     return;
   }
 
@@ -665,8 +763,8 @@ function openAuth(mode = "login") {
   if ($("auth-description")) {
     $("auth-description").textContent =
       mode === "register"
-        ? "ANISA AI irratti account haaraa bani."
-        : "ANISA AI seeni.";
+        ? "Create your ANISA AI account."
+        : "Sign in to ANISA AI.";
   }
 
   if ($("auth-submit")) {
@@ -689,7 +787,7 @@ function openAuth(mode = "login") {
     $("auth-message").textContent = "";
   }
 
-  $("auth-modal").setAttribute("aria-hidden", "false");
+  modal.setAttribute("aria-hidden", "false");
 }
 
 function closeAuth() {
@@ -746,9 +844,7 @@ function closeProfile() {
 }
 
 $("profile-open")?.addEventListener("click", openProfile);
-
 $("profile-open-top")?.addEventListener("click", openProfile);
-
 $("profile-close")?.addEventListener("click", closeProfile);
 
 $("profile-details")?.addEventListener("click", (event) => {
@@ -758,7 +854,7 @@ $("profile-details")?.addEventListener("click", (event) => {
 });
 
 /* =========================
-   14. UPDATE ACCOUNT UI
+   14. ACCOUNT UI
 ========================= */
 
 function getDefaultAvatar() {
@@ -908,22 +1004,22 @@ function createProfilePictureControls() {
 
 async function uploadProfilePicture(file) {
   if (!supabaseClient || !currentUser) {
-    showStatus("Dura seenuun barbaachisa.", "error");
+    showStatus("Please sign in first.", "error");
     return;
   }
 
   if (!file.type.startsWith("image/")) {
-    showStatus("Faayiliin suuraa ta'uu qaba.", "error");
+    showStatus("Please select an image file.", "error");
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    showStatus("Suuraan 5MB gadi ta'uu qaba.", "error");
+    showStatus("Image must be smaller than 5MB.", "error");
     return;
   }
 
   try {
-    showStatus("Suuraa olkaa'aa jira...");
+    showStatus("Uploading profile picture...");
 
     const extension =
       file.name.split(".").pop()?.toLowerCase() || "jpg";
@@ -979,7 +1075,7 @@ async function uploadProfilePicture(file) {
     updateAccountUI();
 
     showStatus(
-      "Profile picture milkaa'inaan jijjiirame.",
+      "Profile picture updated successfully.",
       "success"
     );
 
@@ -987,7 +1083,7 @@ async function uploadProfilePicture(file) {
     console.error("Avatar upload error:", error);
 
     showStatus(
-      `Suuraa olkaa'uun hin milkoofne: ${error.message}`,
+      `Profile picture upload failed: ${error.message}`,
       "error"
     );
   }
@@ -1030,7 +1126,7 @@ async function removeProfilePicture() {
 
     updateAccountUI();
 
-    showStatus("Profile picture haqameera.", "success");
+    showStatus("Profile picture removed.", "success");
 
   } catch (error) {
     console.error("Remove avatar error:", error);
@@ -1046,7 +1142,7 @@ $("auth-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   if (!supabaseClient) {
-    showStatus("Supabase hin jalqabne.", "error");
+    showStatus("Supabase is not initialized.", "error");
     return;
   }
 
@@ -1058,12 +1154,12 @@ $("auth-form")?.addEventListener("submit", async (event) => {
   const submitButton = $("auth-submit");
 
   if (!email || !password) {
-    showStatus("Email fi password galchi.", "error");
+    showStatus("Please enter email and password.", "error");
     return;
   }
 
   if (authMode === "register" && password.length < 6) {
-    showStatus("Password yoo xiqqaate qubee 6 qabaachuu qaba.", "error");
+    showStatus("Password must contain at least 6 characters.", "error");
     return;
   }
 
@@ -1098,15 +1194,16 @@ $("auth-form")?.addEventListener("submit", async (event) => {
         closeProfile();
         updateAccountUI();
 
-        showStatus("Account uumameera!", "success");
+        showStatus("Account created successfully!", "success");
+
       } else {
         if (message) {
           message.textContent =
-            "Account uumameera. Email kee mirkaneessi.";
+            "Account created. Please verify your email.";
         }
 
         showStatus(
-          "Email kee mirkaneessi, sana booda seeni.",
+          "Please verify your email before signing in.",
           "success"
         );
       }
@@ -1129,8 +1226,9 @@ $("auth-form")?.addEventListener("submit", async (event) => {
       updateAccountUI();
 
       await loadConversations();
+      renderSocialPage();
 
-      showStatus("Milkaa'inaan seente!", "success");
+      showStatus("Login successful!", "success");
     }
 
   } catch (error) {
@@ -1185,7 +1283,7 @@ async function ensureMyProfile() {
 
 async function logoutUser() {
   if (!supabaseClient) {
-    showStatus("Supabase hin qophoofne.", "error");
+    showStatus("Supabase is not connected.", "error");
     return;
   }
 
@@ -1207,8 +1305,9 @@ async function logoutUser() {
     closeAuth();
 
     updateAccountUI();
+    renderSocialPage();
 
-    showStatus("Logout milkaa'eera.", "success");
+    showStatus("Logout successful.", "success");
 
   } catch (error) {
     console.error("Logout error:", error);
@@ -1276,6 +1375,9 @@ async function loadConversations() {
 
         saveLocalHistory();
         renderMessages();
+        renderChatHistory();
+
+        $("history-panel")?.classList.remove("open");
 
         openPage("ai");
       });
@@ -1297,8 +1399,7 @@ function renderSocialPage() {
 
   if (!page) return;
 
-  // HTML duraan jiru hin haqnu.
-  // Kana jechuun Find Friends fi My Friends ni tursiifna.
+  // Keep the existing HTML. Do not replace the social page.
 
   const searchInput = $("friend-search");
   const results = $("friend-search-results");
@@ -1336,15 +1437,16 @@ function renderSocialPage() {
   if (currentUser) {
     loadFriendRequests();
     loadFriends();
+
   } else {
     if ($("friend-requests")) {
       $("friend-requests").textContent =
-        "Friend requests ilaaluuf dura seeni.";
+        "Please sign in to view friend requests.";
     }
 
     if ($("friends-list")) {
       $("friends-list").textContent =
-        "Hiriyoota kee ilaaluuf dura seeni.";
+        "Please sign in to view your friends.";
     }
   }
 }
@@ -1355,14 +1457,14 @@ function renderSocialPage() {
 
 async function searchFriends() {
   if (!supabaseClient || !currentUser) {
-    showStatus("Dura seeni.", "error");
+    showStatus("Please sign in first.", "error");
     return;
   }
 
   const search = $("friend-search")?.value.trim();
 
   if (!search) {
-    showStatus("Maqaa yookaan email galchi.", "error");
+    showStatus("Enter a name or email.", "error");
     return;
   }
 
@@ -1389,7 +1491,7 @@ async function searchFriends() {
     results.innerHTML = "";
 
     if (!data || data.length === 0) {
-      results.textContent = "User hin argamne.";
+      results.textContent = "No users found.";
       return;
     }
 
@@ -1453,7 +1555,7 @@ async function sendFriendRequest(receiverId) {
     if (checkError) throw checkError;
 
     if (existing?.length) {
-      showStatus("Friend request duraan jira.", "info");
+      showStatus("A friend request already exists.", "info");
       return;
     }
 
@@ -1467,7 +1569,7 @@ async function sendFriendRequest(receiverId) {
 
     if (error) throw error;
 
-    showStatus("Friend request ergameera.", "success");
+    showStatus("Friend request sent.", "success");
 
   } catch (error) {
     console.error("Send friend request error:", error);
@@ -1500,16 +1602,21 @@ async function loadFriendRequests() {
     container.innerHTML = "";
 
     if (!data || data.length === 0) {
-      container.textContent = "Friend request hin jiru.";
+      container.textContent = "No friend requests.";
       return;
     }
 
     for (const request of data) {
-      const { data: profile } = await supabaseClient
-        .from("profiles")
-        .select("full_name,email")
-        .eq("id", request.sender_id)
-        .maybeSingle();
+      const { data: profile, error: profileError } =
+        await supabaseClient
+          .from("profiles")
+          .select("full_name,email")
+          .eq("id", request.sender_id)
+          .maybeSingle();
+
+      if (profileError) {
+        console.warn(profileError.message);
+      }
 
       const row = document.createElement("div");
 
@@ -1569,8 +1676,8 @@ async function respondFriendRequest(requestId, status) {
 
     showStatus(
       status === "accepted"
-        ? "Friend request fudhatameera."
-        : "Friend request diddameera.",
+        ? "Friend request accepted."
+        : "Friend request rejected.",
       "success"
     );
 
@@ -1610,7 +1717,7 @@ async function loadFriends() {
     container.innerHTML = "";
 
     if (!data || data.length === 0) {
-      container.textContent = "Hiriyoota hin qabdu.";
+      container.textContent = "You have no friends yet.";
       return;
     }
 
@@ -1620,11 +1727,16 @@ async function loadFriends() {
           ? friendship.receiver_id
           : friendship.sender_id;
 
-      const { data: profile } = await supabaseClient
-        .from("profiles")
-        .select("full_name,email")
-        .eq("id", friendId)
-        .maybeSingle();
+      const { data: profile, error: profileError } =
+        await supabaseClient
+          .from("profiles")
+          .select("full_name,email")
+          .eq("id", friendId)
+          .maybeSingle();
+
+      if (profileError) {
+        console.warn(profileError.message);
+      }
 
       const row = document.createElement("div");
 
@@ -1670,7 +1782,7 @@ async function removeFriend(friendshipId) {
   if (!supabaseClient || !currentUser) return;
 
   const confirmed = window.confirm(
-    "Hiriyyaa kana hiriyoota kee keessaa haquu barbaaddaa?"
+    "Are you sure you want to remove this friend?"
   );
 
   if (!confirmed) return;
@@ -1683,7 +1795,7 @@ async function removeFriend(friendshipId) {
 
     if (error) throw error;
 
-    showStatus("Hiriyyaan haqameera.", "success");
+    showStatus("Friend removed.", "success");
 
     await loadFriends();
 
@@ -1697,13 +1809,43 @@ async function removeFriend(friendshipId) {
    29. LANGUAGE SELECTOR
 ========================= */
 
-$("language")?.addEventListener("change", (event) => {
-  const language = event.target.value;
+function initializeLanguage() {
+  const selector = $("language");
 
-  localStorage.setItem("anisa_language", language);
+  if (!selector) return;
 
-  showStatus(`Language changed: ${language}`, "success");
-});
+  const savedLanguage =
+    localStorage.getItem(LANGUAGE_KEY) || "en";
+
+  selector.value = SUPPORTED_LANGUAGES[savedLanguage]
+    ? savedLanguage
+    : "en";
+
+  if (!SUPPORTED_LANGUAGES[selector.value]) {
+    selector.value = "en";
+  }
+
+  selector.addEventListener("change", (event) => {
+    const language = event.target.value;
+
+    if (!SUPPORTED_LANGUAGES[language]) {
+      selector.value = "en";
+      return;
+    }
+
+    localStorage.setItem(LANGUAGE_KEY, language);
+
+    if (recognition) {
+      recognition.lang =
+        SUPPORTED_LANGUAGES[language].voice;
+    }
+
+    showStatus(
+      `Language changed to ${SUPPORTED_LANGUAGES[language].name}`,
+      "success"
+    );
+  });
+}
 
 /* =========================
    30. INITIALIZE SUPABASE
@@ -1714,7 +1856,7 @@ async function initializeSupabase() {
     const response = await fetch("/api/config");
 
     if (!response.ok) {
-      throw new Error("Supabase config hin argamne.");
+      throw new Error("Supabase configuration not found.");
     }
 
     const config = await response.json();
@@ -1727,13 +1869,13 @@ async function initializeSupabase() {
 
     if (!supabaseUrl || !supabaseKey) {
       throw new Error(
-        "Supabase URL yookaan key config keessatti hin jiru."
+        "Supabase URL or key is missing from configuration."
       );
     }
 
     if (!window.supabase?.createClient) {
       throw new Error(
-        "Supabase JavaScript library hin fe'amne."
+        "Supabase JavaScript library was not loaded."
       );
     }
 
@@ -1754,7 +1896,8 @@ async function initializeSupabase() {
     if (currentUser) {
       await ensureMyProfile();
 
-      loadConversations();
+      await loadConversations();
+
       renderSocialPage();
     }
 
@@ -1767,29 +1910,24 @@ async function initializeSupabase() {
         if (currentUser) {
           closeAuth();
 
-          // Supabase auth callback keessaa request biraa
-          // battalumatti hin raawwannu.
+          // Run database requests outside the auth callback.
           setTimeout(async () => {
             if (!currentUser) return;
 
-            await ensureMyProfile();
-            await loadConversations();
-            renderSocialPage();
+            try {
+              await ensureMyProfile();
+              await loadConversations();
+              renderSocialPage();
+            } catch (error) {
+              console.error("Auth background tasks:", error);
+            }
           }, 0);
 
         } else {
           closeProfile();
           closeAuth();
 
-          if ($("friend-requests")) {
-            $("friend-requests").textContent =
-              "Friend requests ilaaluuf dura seeni.";
-          }
-
-          if ($("friends-list")) {
-            $("friends-list").textContent =
-              "Hiriyoota kee ilaaluuf dura seeni.";
-          }
+          renderSocialPage();
         }
       }
     );
@@ -1817,14 +1955,9 @@ function initializeApp() {
     currentConversationId = makeId();
   }
 
+  initializeLanguage();
+
   updateAccountUI();
-
-  const savedLanguage =
-    localStorage.getItem("anisa_language");
-
-  if (savedLanguage && $("language")) {
-    $("language").value = savedLanguage;
-  }
 
   openPage("home");
 
@@ -1834,7 +1967,11 @@ function initializeApp() {
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeApp);
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeApp,
+    { once: true }
+  );
 } else {
   initializeApp();
 }
