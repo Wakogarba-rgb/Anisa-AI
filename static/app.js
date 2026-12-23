@@ -2208,7 +2208,7 @@ if (document.readyState === "loading") {
             throw new Error("Dheerina video mirkaneessuu hin dandeenye.");
           }
 
-          if (video.duration > 15) {
+          if (video.duration > 30) {
             throw new Error("Video sekondii 15 caaluu hin qabu.");
           }
         } finally {
