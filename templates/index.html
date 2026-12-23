@@ -33,59 +33,28 @@
     <div class="sidebar-label">MENU</div>
 
     <nav class="navigation">
-      <button class="nav-item active" data-page="home">
-        <span>⌂</span> Home
-      </button>
-
-      <button class="nav-item" data-page="ai">
-        <span>✦</span> ANISA AI
-      </button>
-
-      <button class="nav-item" data-page="shorts">
-        <span>▶</span> ANISA Shorts
-      </button>
-
-      <button class="nav-item" data-page="tv">
-        <span>▣</span> ANISA TV
-      </button>
-
-      <button class="nav-item" data-page="social">
-        <span>◎</span> ANISA Social
-      </button>
-
-      <button class="nav-item" data-page="learn">
-        <span>▤</span> ANISA Learn
-      </button>
-
-      <button class="nav-item" data-page="market">
-        <span>◇</span> ANISA Market
-      </button>
-
-      <button class="nav-item" data-page="wallet">
-        <span>▰</span> ANISA Wallet
-      </button>
-
-      <button class="nav-item" data-page="games">
-        <span>♧</span> ANISA Games
-      </button>
+      <button class="nav-item active" data-page="home"><span>⌂</span> Home</button>
+      <button class="nav-item" data-page="ai"><span>✦</span> ANISA AI</button>
+      <button class="nav-item" data-page="shorts"><span>▶</span> ANISA Shorts</button>
+      <button class="nav-item" data-page="tv"><span>▣</span> ANISA TV</button>
+      <button class="nav-item" data-page="social"><span>◎</span> ANISA Social</button>
+      <button class="nav-item" data-page="learn"><span>▤</span> ANISA Learn</button>
+      <button class="nav-item" data-page="market"><span>◇</span> ANISA Market</button>
+      <button class="nav-item" data-page="wallet"><span>▰</span> ANISA Wallet</button>
+      <button class="nav-item" data-page="games"><span>♧</span> ANISA Games</button>
     </nav>
 
     <div class="sidebar-bottom">
       <div class="sidebar-label">ACCOUNT</div>
 
-      <button class="nav-item" id="auth-open">
-        <span>⇥</span> Login / Register
-      </button>
-
-      <button class="nav-item" id="profile-open">
-        <span>◉</span> My Profile
-      </button>
+      <button class="nav-item" id="auth-open"><span>⇥</span> Login / Register</button>
+      <button class="nav-item" id="profile-open"><span>◉</span> My Profile</button>
 
       <div class="sidebar-footer">
         <div class="footer-logo">A</div>
         <div>
           <strong>ANISA AI</strong>
-          <small>Version 2.2</small>
+          <small>Version 3.0</small>
         </div>
       </div>
     </div>
@@ -116,9 +85,7 @@
           <option value="es">Spanish</option>
         </select>
 
-        <button class="profile-button" id="profile-open-top" type="button">
-          <span>👤</span>
-        </button>
+        <button class="profile-button" id="profile-open-top" type="button">👤</button>
       </div>
     </header>
 
@@ -131,20 +98,12 @@
           <div class="welcome-content">
             <span class="eyebrow">WELCOME TO YOUR AI WORLD</span>
             <h1>Meet Your Intelligent Assistant.</h1>
-            <p>
-              Think, create, learn and explore with ANISA AI.
-              Your digital world starts here.
-            </p>
-
-            <button class="primary-button" data-page="ai">
-              Start Chatting <span>→</span>
-            </button>
+            <p>Think, create, learn and explore with ANISA AI. Your digital world starts here.</p>
+            <button class="primary-button" data-page="ai">Start Chatting →</button>
           </div>
 
           <div class="welcome-art">
-            <div class="ai-orb">
-              <span>✦</span>
-            </div>
+            <div class="ai-orb"><span>✦</span></div>
           </div>
         </div>
 
@@ -235,7 +194,6 @@
             </div>
 
             <div id="history-list"></div>
-
             <p id="history-empty">Your conversations will appear here.</p>
           </aside>
 
@@ -247,9 +205,7 @@
                 <small>Your intelligent assistant</small>
               </div>
 
-              <button id="toggle-history" type="button" class="icon-button">
-                ☷
-              </button>
+              <button id="toggle-history" type="button" class="icon-button">☷</button>
             </div>
 
             <div id="intro" class="chat-intro">
@@ -258,21 +214,10 @@
               <p>How can I help you today?</p>
 
               <div class="suggestion-list">
-                <button class="suggestion" type="button">
-                  Explain something to me
-                </button>
-
-                <button class="suggestion" type="button">
-                  Help me write a professional email
-                </button>
-
-                <button class="suggestion" type="button">
-                  Teach me something new
-                </button>
-
-                <button class="suggestion" type="button">
-                  Help me with research
-                </button>
+                <button class="suggestion" type="button">Explain something to me</button>
+                <button class="suggestion" type="button">Help me write a professional email</button>
+                <button class="suggestion" type="button">Teach me something new</button>
+                <button class="suggestion" type="button">Help me with research</button>
               </div>
             </div>
 
@@ -287,52 +232,27 @@
 
               <form id="chat-form" class="composer">
 
-                <textarea
-                  id="message"
-                  rows="1"
-                  placeholder="Message ANISA AI..."
-                  required
-                ></textarea>
+                <textarea id="message" rows="1" placeholder="Message ANISA AI..." required></textarea>
 
                 <div class="composer-actions">
-
                   <div class="composer-tools">
 
-                    <button
-                      type="button"
-                      id="image-button"
-                      title="Upload image"
-                    >▧</button>
+                    <button type="button" id="image-button" title="Upload image">▧</button>
 
-                    <input
-                      type="file"
-                      id="image-input"
-                      accept="image/*"
-                      hidden
-                    >
+                    <input type="file" id="image-input" accept="image/*" hidden>
 
-                    <button
-                      type="button"
-                      id="voice-input"
-                      title="Voice input"
-                    >🎙</button>
+                    <button type="button" id="voice-input" title="Voice input">🎙</button>
 
                     <span id="voice-status"></span>
 
                   </div>
 
-                  <button type="submit" id="send" class="send-button">
-                    Send ↑
-                  </button>
-
+                  <button type="submit" id="send" class="send-button">Send ↑</button>
                 </div>
 
               </form>
 
-              <p class="composer-note">
-                ANISA AI can make mistakes. Check important information.
-              </p>
-
+              <p class="composer-note">ANISA AI can make mistakes. Check important information.</p>
             </div>
 
           </div>
@@ -355,17 +275,8 @@
           <h2>Create your short video</h2>
           <p>Select a video from your device to preview it.</p>
 
-          <label for="short-file" class="primary-button">
-            Select Video
-          </label>
-
-          <input
-            type="file"
-            id="short-file"
-            accept="video/*"
-            hidden
-          >
-
+          <label for="short-file" class="primary-button">Select Video</label>
+          <input type="file" id="short-file" accept="video/*" hidden>
           <div id="short-preview"></div>
         </div>
 
@@ -386,23 +297,51 @@
         </div>
       </section>
 
-      <!-- SOCIAL PAGE -->
+      <!-- SOCIAL PAGE / FRIENDS SYSTEM -->
       <section class="page" id="page-social">
-        <div class="page-hero">
-          <div class="feature-icon pink">◎</div>
-          <h1>ANISA Social</h1>
-          <p>Connect, communicate and share.</p>
+
+        <div class="section-heading">
+          <div>
+            <h1>ANISA Social</h1>
+            <p>Connect, communicate and share with friends.</p>
+          </div>
         </div>
 
-        <div class="empty-state">
-          <div>🌍</div>
-          <h2>Your social space</h2>
-          <p>Social networking features will be developed here.</p>
+        <div class="upload-card">
+          <h2>👥 Find Friends</h2>
+          <p>Search for ANISA AI users and connect with them.</p>
+
+          <input
+            type="search"
+            id="friend-search"
+            placeholder="Search by name or email..."
+            autocomplete="off"
+          >
+
+          <div id="friend-search-results">
+            <p>Search for people to connect with.</p>
+          </div>
         </div>
+
+        <div class="upload-card">
+          <h2>📩 Friend Requests</h2>
+          <div id="friend-requests">
+            <p>No pending requests.</p>
+          </div>
+        </div>
+
+        <div class="upload-card">
+          <h2>🤝 My Friends</h2>
+          <div id="friends-list">
+            <p>Your friends will appear here.</p>
+          </div>
+        </div>
+
       </section>
 
       <!-- LEARN PAGE -->
       <section class="page" id="page-learn">
+
         <div class="page-hero">
           <div class="feature-icon green">▤</div>
           <h1>ANISA Learn</h1>
@@ -422,6 +361,7 @@
             <p>Discover new ideas and skills.</p>
           </div>
         </div>
+
       </section>
 
       <!-- MARKET PAGE -->
@@ -500,32 +440,16 @@
 
       <div id="auth-name-wrap" hidden>
         <label for="auth-name">Full name</label>
-        <input
-          type="text"
-          id="auth-name"
-          placeholder="Your full name"
-        >
+        <input type="text" id="auth-name" placeholder="Your full name">
       </div>
 
       <label for="auth-email">Email address</label>
-      <input
-        type="email"
-        id="auth-email"
-        placeholder="you@example.com"
-        required
-      >
+      <input type="email" id="auth-email" placeholder="you@example.com" required>
 
       <label for="auth-password">Password</label>
-      <input
-        type="password"
-        id="auth-password"
-        placeholder="Enter your password"
-        required
-      >
+      <input type="password" id="auth-password" placeholder="Enter your password" required>
 
-      <button type="submit" id="auth-submit">
-        Login
-      </button>
+      <button type="submit" id="auth-submit">Login</button>
 
       <p id="auth-message"></p>
 
@@ -541,27 +465,26 @@
 <!-- PROFILE MODAL -->
 <div id="profile-details" hidden>
   <div class="profile-card">
+
     <button id="profile-close" type="button">×</button>
 
-    <img
-      id="profile-avatar"
-      src=""
-      alt="Profile picture"
-    >
+    <img id="profile-avatar" src="" alt="Profile picture">
 
     <h2 id="profile-name">My Profile</h2>
     <p id="profile-email"></p>
 
-    <button id="auth-logout" type="button">
-      Logout
-    </button>
+    <button id="auth-logout" type="button">Logout</button>
+
   </div>
 </div>
 
-<!-- SCRIPTS -->
+<!-- SUPABASE -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- MAIN APPLICATION -->
 <script src="/static/app.js"></script>
 
+<!-- SERVICE WORKER -->
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
