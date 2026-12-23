@@ -4,7 +4,7 @@
    Adds Facebook/TikTok-inspired styling, reaction totals,
    and a Hide Feed / Show Feed control.
    ========================================================= */
-(() => {a
+(() => {
   "use strict";
 
   const style = document.createElement("style");
