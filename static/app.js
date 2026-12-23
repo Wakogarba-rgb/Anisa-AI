@@ -1014,14 +1014,29 @@ function renderPostCard(post, profile, target) {
 
   const actions = document.createElement("div");
   actions.className = "post-actions";
-  const like = document.createElement("button");
-  like.type = "button";
-  like.textContent = "❤️ Like";
-  like.addEventListener("click", () => togglePostLike(post.id, "like"));
-  const love = document.createElement("button");
-  love.type = "button";
-  love.textContent = "😍 Love";
-  love.addEventListener("click", () => togglePostLike(post.id, "love"));
+  Object.assign(actions.style, {
+    display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginTop: "12px"
+  });
+
+  // Facebook-style reactions. Each signed-in user can select one reaction per post.
+  const reactions = [
+    { key: "like", label: "👍 Like" },
+    { key: "love", label: "❤️ Love" },
+    { key: "haha", label: "😂 Haha" },
+    { key: "wow", label: "😮 Wow" },
+    { key: "sad", label: "😢 Sad" },
+    { key: "angry", label: "😡 Angry" },
+    { key: "care", label: "🤗 Care" }
+  ];
+  reactions.forEach((reaction) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = reaction.label;
+    button.dataset.reaction = reaction.key;
+    button.addEventListener("click", () => togglePostLike(post.id, reaction.key));
+    actions.appendChild(button);
+  });
+
   const commentButton = document.createElement("button");
   commentButton.type = "button";
   commentButton.textContent = "💬 Comment";
@@ -1033,7 +1048,7 @@ function renderPostCard(post, profile, target) {
   share.type = "button";
   share.textContent = "↗ Share";
   share.addEventListener("click", () => sharePost(post.id));
-  actions.append(like, love, commentButton, share);
+  actions.append(commentButton, share);
   card.appendChild(actions);
 
   const commentArea = document.createElement("div");
@@ -1132,7 +1147,10 @@ async function togglePostLike(postId, reaction = "like") {
       .upsert({ post_id: postId, user_id: currentUser.id, reaction }, { onConflict: "post_id,user_id" }));
   }
   if (error) showStatus(error.message, "error");
-  else showStatus("Reaction updated.", "success");
+  else {
+    showStatus("Reaction updated.", "success");
+    await loadSocialFeed();
+  }
 }
 
 async function addPostComment(postId, content) {
