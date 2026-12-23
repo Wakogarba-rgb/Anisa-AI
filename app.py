@@ -35,7 +35,7 @@ FALLBACK_MODELS = [
     model.strip()
     for model in os.getenv(
         "GEMINI_FALLBACK_MODELS",
-        "gemini-3.7-flash,gemini-3.6-flash"
+        "gemini-3.5-flash-lite,gemini-3.5-flash"
     ).split(",")
     if model.strip()
 ]
@@ -47,14 +47,20 @@ SUPABASE_KEY = (
     or os.getenv("SUPABASE_KEY", "")
 ).strip()
 
+# =====================================================
+# GEMINI CLIENT
+# =====================================================
+
 client = None
 
 if GEMINI_API_KEY:
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        logger.info("Gemini client initialized.")
+        logger.info("Gemini client initialized successfully.")
     except Exception:
         logger.exception("Gemini client initialization failed.")
+else:
+    logger.error("GEMINI_API_KEY is missing.")
 
 # =====================================================
 # LANGUAGES
@@ -106,6 +112,32 @@ Your purpose is to be a trusted digital assistant.
 """
 
 # =====================================================
+# GEMINI ERROR HANDLING
+# =====================================================
+
+def is_temporary_error(error):
+
+    error_text = str(error).upper()
+
+    temporary_codes = [
+        "503",
+        "429",
+        "500",
+        "502",
+        "504",
+        "UNAVAILABLE",
+        "RESOURCE_EXHAUSTED",
+        "INTERNAL",
+        "DEADLINE_EXCEEDED"
+    ]
+
+    return any(
+        code in error_text
+        for code in temporary_codes
+    )
+
+
+# =====================================================
 # GEMINI RESPONSE GENERATION
 # =====================================================
 
@@ -118,7 +150,9 @@ def generate_answer(
 ):
 
     if not GEMINI_API_KEY or not client:
-        raise RuntimeError("Gemini API key is not configured.")
+        raise RuntimeError(
+            "Gemini API key is not configured."
+        )
 
     language_instruction = LANGUAGES.get(
         language,
@@ -139,15 +173,18 @@ USER MESSAGE:
     contents = [full_prompt]
 
     if image_data:
+
         image_part = types.Part.from_bytes(
             data=image_data,
-            mime_type=mime_type
+            mime_type=mime_type or "image/jpeg"
         )
+
         contents.append(image_part)
 
     models = [GEMINI_MODEL]
 
     for model in FALLBACK_MODELS:
+
         if model not in models:
             models.append(model)
 
@@ -155,40 +192,73 @@ USER MESSAGE:
 
     for model_name in models:
 
-        try:
-            logger.info("Trying Gemini model: %s", model_name)
+        for attempt in range(2):
 
-            response = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    max_output_tokens=4096
+            try:
+
+                logger.info(
+                    "Trying Gemini model: %s, attempt: %s",
+                    model_name,
+                    attempt + 1
                 )
-            )
 
-            answer = response.text
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        max_output_tokens=2048
+                    )
+                )
 
-            if answer and answer.strip():
-                return answer.strip()
+                answer = response.text
 
-            raise RuntimeError("Gemini returned an empty response.")
+                if answer and answer.strip():
 
-        except Exception as error:
+                    logger.info(
+                        "Gemini response successful: %s",
+                        model_name
+                    )
 
-            last_error = error
+                    return answer.strip()
 
-            logger.warning(
-                "Gemini model %s failed: %s",
-                model_name,
-                error
-            )
+                raise RuntimeError(
+                    "Gemini returned an empty response."
+                )
 
-            time.sleep(1)
+            except Exception as error:
+
+                last_error = error
+
+                logger.warning(
+                    "Gemini model %s failed: %s",
+                    model_name,
+                    error
+                )
+
+                if is_temporary_error(error) and attempt < 1:
+
+                    wait_seconds = 3
+
+                    logger.info(
+                        "Temporary error. Retrying in %s seconds.",
+                        wait_seconds
+                    )
+
+                    time.sleep(wait_seconds)
+
+                    continue
+
+                break
+
+    logger.error(
+        "All Gemini models failed."
+    )
 
     raise RuntimeError(
         f"All Gemini models failed: {last_error}"
     )
+
 
 # =====================================================
 # HOME PAGE
@@ -196,7 +266,9 @@ USER MESSAGE:
 
 @app.route("/")
 def home():
+
     return render_template("index.html")
+
 
 # =====================================================
 # HEALTH CHECK
@@ -204,11 +276,13 @@ def home():
 
 @app.route("/health")
 def health():
+
     return jsonify({
         "app": "ANISA AI",
         "status": "ok",
-        "version": "2.2"
+        "version": "3.0"
     })
+
 
 # =====================================================
 # FRONTEND CONFIGURATION
@@ -217,13 +291,11 @@ def health():
 @app.route("/api/config", methods=["GET"])
 def public_config():
 
-    # Only the Supabase URL and publishable key are exposed.
-    # Never expose Gemini API key or Supabase secret keys.
-
     return jsonify({
         "supabase_url": SUPABASE_URL,
         "supabase_key": SUPABASE_KEY
     })
+
 
 # =====================================================
 # AI CHAT
@@ -234,18 +306,25 @@ def chat():
 
     data = request.get_json(silent=True) or {}
 
-    message = str(data.get("message", "")).strip()
-    language = str(data.get("language", "auto")).strip()
+    message = str(
+        data.get("message", "")
+    ).strip()
+
+    language = str(
+        data.get("language", "auto")
+    ).strip()
 
     history = data.get("history", [])
 
     if not message:
+
         return jsonify({
             "success": False,
             "error": "Maaloo ergaa kee barreessi."
         }), 400
 
     if len(message) > 5000:
+
         return jsonify({
             "success": False,
             "error": "Ergaan kee dheerateera."
@@ -263,10 +342,15 @@ def chat():
         if not isinstance(item, dict):
             continue
 
-        role = str(item.get("role", "user"))
+        role = str(
+            item.get("role", "user")
+        )
 
         content = str(
-            item.get("content", item.get("text", ""))
+            item.get(
+                "content",
+                item.get("text", "")
+            )
         )[:3000]
 
         if role not in ("user", "assistant"):
@@ -275,7 +359,9 @@ def chat():
         if not content.strip():
             continue
 
-        history_text += f"\n{role}: {content}\n"
+        history_text += (
+            f"\n{role}: {content}\n"
+        )
 
     try:
 
@@ -292,15 +378,19 @@ def chat():
 
     except Exception:
 
-        logger.exception("Chat request failed.")
+        logger.exception(
+            "Chat request failed."
+        )
 
         return jsonify({
             "success": False,
             "error": (
-                "Dhiifama, ANISA AI yeroo ammaa deebii "
-                "kennuu hin dandeenye. Mee irra deebi'i."
+                "Dhiifama, ANISA AI yeroo ammaa "
+                "deebii kennuu hin dandeenye. "
+                "Mee irra deebi'i."
             )
         }), 500
+
 
 # =====================================================
 # IMAGE UNDERSTANDING
@@ -311,10 +401,16 @@ def analyze_image():
 
     image = request.files.get("image")
 
-    message = request.form.get("message", "").strip()
-    language = request.form.get("language", "auto").strip()
+    message = request.form.get(
+        "message", ""
+    ).strip()
+
+    language = request.form.get(
+        "language", "auto"
+    ).strip()
 
     if not image:
+
         return jsonify({
             "success": False,
             "error": "Maaloo suuraa filadhu."
@@ -330,33 +426,40 @@ def analyze_image():
     mime_type = image.mimetype
 
     if mime_type not in allowed_types:
+
         return jsonify({
             "success": False,
-            "error": "JPG, PNG, WEBP ykn GIF fayyadami."
+            "error": (
+                "JPG, PNG, WEBP ykn GIF fayyadami."
+            )
         }), 400
 
     image_data = image.read()
 
     if not image_data:
+
         return jsonify({
             "success": False,
             "error": "Faayilli suuraa duwwaa dha."
         }), 400
 
     if len(image_data) > 5 * 1024 * 1024:
+
         return jsonify({
             "success": False,
             "error": "Suuraan 5MB ol ta'uu hin qabu."
         }), 400
 
     if not message:
+
         message = (
-            "Please carefully examine this image and "
-            "describe what you can see. Explain important "
-            "details clearly."
+            "Please carefully examine this image "
+            "and describe what you can see. "
+            "Explain important details clearly."
         )
 
     if len(message) > 5000:
+
         return jsonify({
             "success": False,
             "error": "Ergaan kee dheerateera."
@@ -378,7 +481,9 @@ def analyze_image():
 
     except Exception:
 
-        logger.exception("Image analysis failed.")
+        logger.exception(
+            "Image analysis failed."
+        )
 
         return jsonify({
             "success": False,
@@ -387,6 +492,7 @@ def analyze_image():
                 "hin dandeenye. Mee irra deebi'i."
             )
         }), 500
+
 
 # =====================================================
 # FILE SIZE ERROR
@@ -400,6 +506,7 @@ def file_too_large(error):
         "error": "Faayila 5MB gadi fayyadami."
     }), 413
 
+
 # =====================================================
 # GENERAL ERROR HANDLER
 # =====================================================
@@ -407,12 +514,18 @@ def file_too_large(error):
 @app.errorhandler(500)
 def internal_error(error):
 
-    logger.exception("Internal server error.")
+    logger.exception(
+        "Internal server error."
+    )
 
     return jsonify({
         "success": False,
-        "error": "Rakkoon server uumameera. Mee irra deebi'i."
+        "error": (
+            "Rakkoon server uumameera. "
+            "Mee irra deebi'i."
+        )
     }), 500
+
 
 # =====================================================
 # START APPLICATION
@@ -422,6 +535,8 @@ if __name__ == "__main__":
 
     app.run(
         host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000)),
+        port=int(
+            os.environ.get("PORT", 5000)
+        ),
         debug=False
     )
