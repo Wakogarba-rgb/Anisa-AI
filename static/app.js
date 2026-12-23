@@ -1,2328 +1,1654 @@
-
 /* =========================================================
-   ANISA AI 4.0 — COMPLETE APP.JS
-   English Default + Afaan Oromoo Option
-   Chat, Supabase Auth, Profile, Avatar, Friends,
-   Chat History, Voice, Image Upload and Shorts
+   ANISA AI 4.1 — COMPLETE APP.JS
+   Matches the supplied index.html
+   Features:
+   - Supabase authentication and profile
+   - AI chat API integration
+   - Chat history (local + optional Supabase table)
+   - Image attachment preview
+   - Voice input and text-to-speech
+   - Friends search and friend requests
+   - Social profile, posts, follows, likes, comments, sharing
+   - ANISA Shorts upload and feed
    ========================================================= */
 
+"use strict";
+
 /* =========================
-   1. GLOBAL VARIABLES
+   1. CONFIGURATION
 ========================= */
+
+const ANISA_CONFIG = {
+  configEndpoint: "/api/config",
+  chatEndpoint: "/api/chat", // Change this if your backend uses another route.
+  chatHistoryTable: "chat_history",
+  profilesTable: "profiles",
+  friendRequestsTable: "friend_requests",
+  postsTable: "posts",
+  followsTable: "follows",
+  likesTable: "post_likes",
+  commentsTable: "post_comments",
+  shortsTable: "shorts",
+  avatarsBucket: "avatars",
+  postsBucket: "posts",
+  shortsBucket: "shorts",
+  maxImageBytes: 5 * 1024 * 1024,
+  maxPostMediaBytes: 50 * 1024 * 1024,
+  maxShortBytes: 100 * 1024 * 1024,
+  maxShortDurationSeconds: 15
+};
 
 const $ = (id) => document.getElementById(id);
 
 let supabaseClient = null;
 let currentUser = null;
+let currentProfile = null;
 let chatHistory = [];
-let currentConversationId = null;
 let selectedImageFile = null;
+let selectedImageDataUrl = null;
 let authMode = "login";
-let isSending = false;
-let recognition = null;
-
-const STORAGE_KEY = "anisa_ai_chat_history";
-const LANGUAGE_KEY = "anisa_language";
-
-const SUPPORTED_LANGUAGES = {
-  en: {
-    name: "English",
-    voice: "en-US"
-  },
-  om: {
-    name: "Afaan Oromoo",
-    voice: "om-ET"
-  },
-  am: {
-    name: "Amharic",
-    voice: "am-ET"
-  },
-  sw: {
-    name: "Swahili",
-    voice: "sw-KE"
-  },
-  ti: {
-    name: "Tigrinya",
-    voice: "ti-ET"
-  },
-  ar: {
-    name: "Arabic",
-    voice: "ar-SA"
-  },
-  fr: {
-    name: "French",
-    voice: "fr-FR"
-  },
-  es: {
-    name: "Spanish",
-    voice: "es-ES"
-  }
-};
-
-function getLanguage() {
-  const selected = $("language")?.value;
-  const saved = localStorage.getItem(LANGUAGE_KEY);
-
-  const language = selected || saved || "en";
-
-  return SUPPORTED_LANGUAGES[language]
-    ? language
-    : "en";
-}
-
-function getLanguageInstruction() {
-  const language = getLanguage();
-  const name = SUPPORTED_LANGUAGES[language].name;
-
-  return `Respond in ${name}. Use ${name} as the primary response language unless the user explicitly requests another language.`;
-}
+let currentChatId = null;
+let currentLanguage = "om";
+let shortPreviewUrl = null;
+let socialInitialized = false;
 
 /* =========================
-   2. HELPERS
+   2. GENERAL HELPERS
 ========================= */
 
 function showStatus(message, type = "info") {
-  let status = $("app-status");
-
-  if (!status) {
-    status = document.createElement("div");
-    status.id = "app-status";
-
-    Object.assign(status.style, {
+  let node = $("anisa-status");
+  if (!node) {
+    node = document.createElement("div");
+    node.id = "anisa-status";
+    Object.assign(node.style, {
       position: "fixed",
-      right: "20px",
-      bottom: "20px",
-      zIndex: "999999",
-      padding: "12px 18px",
+      right: "18px",
+      bottom: "18px",
+      zIndex: "10001",
+      maxWidth: "min(420px, calc(100vw - 36px))",
+      padding: "12px 16px",
       borderRadius: "10px",
       color: "#fff",
-      background: "#321078",
-      maxWidth: "320px",
-      boxShadow: "0 4px 15px rgba(0,0,0,.2)"
+      fontSize: "14px",
+      boxShadow: "0 8px 28px rgba(0,0,0,.2)"
     });
-
-    document.body.appendChild(status);
+    document.body.appendChild(node);
   }
-
-  status.textContent = message;
-
-  status.style.background =
+  node.textContent = message;
+  node.style.background =
     type === "error" ? "#b42318" :
     type === "success" ? "#16803c" :
-    "#321078";
-
-  status.hidden = false;
-
-  clearTimeout(status.hideTimer);
-
-  status.hideTimer = setTimeout(() => {
-    status.hidden = true;
-  }, 4000);
+    "#35206e";
+  node.hidden = false;
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => { node.hidden = true; }, 4200);
 }
 
-function escapeHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    };
+function safeText(value) {
+  return String(value ?? "");
+}
 
-    return entities[character];
-  });
+function escapeHTML(value) {
+  return safeText(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
 }
 
 function makeId() {
-  if (window.crypto?.randomUUID) {
-    return window.crypto.randomUUID();
-  }
-
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function saveLocalHistory() {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(chatHistory)
-    );
-  } catch (error) {
-    console.error("History save error:", error);
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+}
+
+function setButtonBusy(button, busy, busyText = "Please wait...") {
+  if (!button) return;
+  if (busy) {
+    button.dataset.oldText = button.textContent;
+    button.disabled = true;
+    button.textContent = busyText;
+  } else {
+    button.disabled = false;
+    if (button.dataset.oldText) button.textContent = button.dataset.oldText;
+    delete button.dataset.oldText;
   }
 }
 
-function loadLocalHistory() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    chatHistory = saved ? JSON.parse(saved) : [];
+function requireLogin() {
+  if (currentUser) return true;
+  openAuthModal();
+  showStatus("Please sign in first.", "error");
+  return false;
+}
 
-    if (!Array.isArray(chatHistory)) {
-      chatHistory = [];
-    }
-  } catch (error) {
-    console.error("History load error:", error);
-    chatHistory = [];
-  }
+function getPublicUrl(bucket, path) {
+  const { data } = supabaseClient.storage.from(bucket).getPublicUrl(path);
+  return data?.publicUrl || "";
+}
 
-  renderMessages();
-  renderChatHistory();
+function setHidden(element, hidden) {
+  if (element) element.hidden = Boolean(hidden);
 }
 
 /* =========================
    3. PAGE NAVIGATION
 ========================= */
 
-function openPage(pageName) {
-  document.querySelectorAll(".page").forEach((page) => {
-    page.classList.remove("active");
-    page.hidden = true;
+const pageTitles = {
+  home: "Home",
+  ai: "ANISA AI",
+  shorts: "ANISA Shorts",
+  tv: "ANISA TV",
+  social: "ANISA Social",
+  learn: "ANISA Learn",
+  market: "ANISA Market",
+  wallet: "ANISA Wallet",
+  games: "ANISA Games"
+};
+
+function navigateTo(pageName) {
+  const page = $(`page-${pageName}`);
+  if (!page) return;
+
+  document.querySelectorAll(".page").forEach((item) => item.classList.remove("active"));
+  page.classList.add("active");
+
+  document.querySelectorAll(".nav-item[data-page]").forEach((item) => {
+    item.classList.toggle("active", item.dataset.page === pageName);
   });
 
-  const selectedPage = $(`page-${pageName}`);
-
-  if (selectedPage) {
-    selectedPage.hidden = false;
-    selectedPage.classList.add("active");
-  }
-
-  document.querySelectorAll("[data-page]").forEach((item) => {
-    item.classList.toggle(
-      "active",
-      item.dataset.page === pageName
-    );
-  });
-
-  const pageTitles = {
-    home: "Home",
-    ai: "ANISA AI",
-    shorts: "ANISA Shorts",
-    tv: "ANISA TV",
-    social: "ANISA Social",
-    learn: "ANISA Learn",
-    market: "ANISA Market",
-    wallet: "ANISA Wallet",
-    games: "ANISA Games"
-  };
-
-  const title = $("page-name") || $("page-title");
-
-  if (title) {
-    title.textContent = pageTitles[pageName] || "ANISA AI";
-  }
-
-  if (pageName === "social") {
-    renderSocialPage();
-  }
+  const title = $("page-name");
+  if (title) title.textContent = pageTitles[pageName] || pageName;
 
   $("sidebar")?.classList.remove("open");
+  if (pageName === "social") {
+    loadFriendRequests();
+    loadFriends();
+    loadSocialFeed();
+  }
+  if (pageName === "shorts") loadShorts();
+  if (pageName === "home") loadHomeFeed();
 }
 
-document.querySelectorAll("[data-page]").forEach((item) => {
-  item.addEventListener("click", () => {
-    openPage(item.dataset.page);
+function initializeNavigation() {
+  document.querySelectorAll("[data-page]").forEach((button) => {
+    button.addEventListener("click", () => navigateTo(button.dataset.page));
   });
-});
 
-$("mobile-menu")?.addEventListener("click", () => {
-  $("sidebar")?.classList.toggle("open");
-});
+  $("mobile-menu")?.addEventListener("click", () => {
+    $("sidebar")?.classList.toggle("open");
+  });
+}
 
 /* =========================
-   4. CHAT DISPLAY
+   4. CHAT UI
 ========================= */
 
-function renderMessages() {
+function appendChatMessage(role, content, imageUrl = null) {
   const chat = $("chat");
-
   if (!chat) return;
 
-  chat.innerHTML = "";
+  const message = document.createElement("div");
+  message.className = `chat-message ${role === "user" ? "user-message" : "assistant-message"}`;
 
-  const intro = $("intro");
+  const body = document.createElement("div");
+  body.className = "message-content";
+  body.textContent = safeText(content);
 
-  if (intro) {
-    intro.hidden = chatHistory.length > 0;
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "Uploaded image";
+    image.style.maxWidth = "220px";
+    image.style.maxHeight = "220px";
+    image.style.display = "block";
+    image.style.borderRadius = "10px";
+    image.style.marginBottom = "8px";
+    message.appendChild(image);
   }
 
-  chatHistory.forEach((message) => {
-    const messageElement = document.createElement("div");
-
-    messageElement.className =
-      `message ${message.role === "user"
-        ? "user-message"
-        : "assistant-message"}`;
-
-    const content = document.createElement("div");
-    content.className = "message-content";
-
-    if (message.image) {
-      const image = document.createElement("img");
-
-      image.src = message.image;
-      image.alt = "Uploaded image";
-
-      Object.assign(image.style, {
-        maxWidth: "220px",
-        maxHeight: "220px",
-        display: "block",
-        borderRadius: "12px",
-        marginBottom: "8px"
-      });
-
-      content.appendChild(image);
-    }
-
-    const text = document.createElement("div");
-    text.textContent = message.content || "";
-
-    content.appendChild(text);
-    messageElement.appendChild(content);
-    chat.appendChild(messageElement);
-  });
-
+  message.appendChild(body);
+  chat.appendChild(message);
   chat.scrollTop = chat.scrollHeight;
+  setHidden($("intro"), true);
+  return message;
 }
 
-/* =========================
-   5. CHAT HISTORY
-========================= */
+function clearChat() {
+  const chat = $("chat");
+  if (chat) chat.innerHTML = "";
+  chatHistory = [];
+  currentChatId = makeId();
+  setHidden($("intro"), false);
+}
 
-function renderChatHistory() {
+function renderChatHistoryList() {
   const list = $("history-list");
   const empty = $("history-empty");
-
   if (!list) return;
 
   list.innerHTML = "";
-
-  if (empty) {
-    empty.hidden = chatHistory.length > 0;
+  if (!chatHistory.length) {
+    setHidden(empty, false);
+    return;
   }
+  setHidden(empty, true);
 
-  if (!chatHistory.length) return;
-
-  const firstMessage = chatHistory.find(
-    (message) => message.role === "user"
-  );
-
-  const button = document.createElement("button");
-
-  button.type = "button";
-  button.className = "history-item";
-  button.textContent =
-    firstMessage?.content?.slice(0, 35) ||
-    "New conversation";
-
-  button.addEventListener("click", () => {
-    renderMessages();
-    $("history-panel")?.classList.remove("open");
+  chatHistory.slice().reverse().forEach((item, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-item";
+    button.textContent = item.title || `Conversation ${chatHistory.length - index}`;
+    button.addEventListener("click", () => restoreConversation(item));
+    list.appendChild(button);
   });
-
-  list.appendChild(button);
 }
 
-function newChat() {
-  chatHistory = [];
-  currentConversationId = makeId();
-
-  saveLocalHistory();
-  renderMessages();
-  renderChatHistory();
-
-  if ($("message")) {
-    $("message").value = "";
-    $("message").focus();
-  }
-
-  clearSelectedImage();
+function restoreConversation(item) {
+  currentChatId = item.id || makeId();
+  const chat = $("chat");
+  if (chat) chat.innerHTML = "";
+  (item.messages || []).forEach((message) => appendChatMessage(message.role, message.content));
+  setHidden($("intro"), Boolean(item.messages?.length));
 }
 
-$("new-chat")?.addEventListener("click", newChat);
-
-$("toggle-history")?.addEventListener("click", () => {
-  $("history-panel")?.classList.toggle("open");
-});
-
-/* =========================
-   6. SEND CHAT MESSAGE
-========================= */
-
-async function sendMessage(event) {
-  event?.preventDefault();
-
-  if (isSending) return;
-
-  const input = $("message");
-  const text = input?.value.trim() || "";
-
-  if (!text && !selectedImageFile) {
-    showStatus("Please enter a message or select an image.", "error");
-    return;
-  }
-
-  if (!currentConversationId) {
-    currentConversationId = makeId();
-  }
-
-  isSending = true;
-
-  if ($("send")) {
-    $("send").disabled = true;
-  }
-
+function saveLocalConversation() {
   try {
-    const imageFile = selectedImageFile;
-    const previousHistory = [...chatHistory];
-
-    let imageData = null;
-
-    if (imageFile) {
-      imageData = await readImageAsDataURL(imageFile);
-    }
-
-    chatHistory.push({
-      id: makeId(),
-      role: "user",
-      content: text,
-      image: imageData,
-      created_at: new Date().toISOString()
-    });
-
-    saveLocalHistory();
-    renderMessages();
-
-    if (input) input.value = "";
-
-    clearSelectedImage();
-
-    const language = getLanguage();
-
-    let response;
-
-    if (imageFile) {
-      const formData = new FormData();
-
-      formData.append("image", imageFile);
-      formData.append("message", text);
-      formData.append("language", language);
-      formData.append(
-        "language_instruction",
-        getLanguageInstruction()
-      );
-
-      response = await fetch("/api/analyze-image", {
-        method: "POST",
-        body: formData
-      });
-
-    } else {
-      response = await fetch("/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: text,
-          language,
-          language_instruction: getLanguageInstruction(),
-          history: previousHistory
-            .slice(-10)
-            .map(({ role, content }) => ({
-              role,
-              content
-            })),
-          conversation_id: currentConversationId,
-          user_id: currentUser?.id || null
-        })
-      });
-    }
-
-    const rawResponse = await response.text();
-
-    let data;
-
-    try {
-      data = JSON.parse(rawResponse);
-    } catch {
-      throw new Error(
-        "Invalid server response. Please check the backend."
-      );
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        data.error ||
-        data.message ||
-        "Server error"
-      );
-    }
-
-    const answer =
-      data.reply ||
-      data.response ||
-      data.message ||
-      data.answer ||
-      "I could not generate a response.";
-
-    chatHistory.push({
-      id: makeId(),
-      role: "assistant",
-      content: answer,
-      created_at: new Date().toISOString()
-    });
-
-    saveLocalHistory();
-    renderMessages();
-    renderChatHistory();
-
-    await saveConversationToSupabase();
-
-  } catch (error) {
-    console.error("Chat error:", error);
-
-    chatHistory.push({
-      id: makeId(),
-      role: "assistant",
-      content: `Error: ${error.message}`
-    });
-
-    saveLocalHistory();
-    renderMessages();
-    renderChatHistory();
-
-    showStatus(error.message, "error");
-
-  } finally {
-    isSending = false;
-
-    if ($("send")) {
-      $("send").disabled = false;
-    }
-  }
-}
-
-$("chat-form")?.addEventListener("submit", sendMessage);
-
-/* =========================
-   7. SAVE CHAT TO SUPABASE
-========================= */
-
-async function saveConversationToSupabase() {
-  if (!supabaseClient || !currentUser || !chatHistory.length) {
-    return;
-  }
-
-  try {
-    const firstMessage = chatHistory.find(
-      (message) => message.role === "user"
-    );
-
-    const record = {
-      id: currentConversationId,
-      user_id: currentUser.id,
-      title: firstMessage?.content?.slice(0, 80) || "ANISA AI Chat",
-      messages: chatHistory,
+    const chat = $("chat");
+    if (!chat || !chat.children.length) return;
+    const messages = Array.from(chat.querySelectorAll(".chat-message")).map((node) => ({
+      role: node.classList.contains("user-message") ? "user" : "assistant",
+      content: node.querySelector(".message-content")?.textContent || ""
+    }));
+    const item = {
+      id: currentChatId || makeId(),
+      title: messages.find((m) => m.role === "user")?.content?.slice(0, 55) || "New conversation",
+      messages,
       updated_at: new Date().toISOString()
     };
-
-    const { error } = await supabaseClient
-      .from("chat_history")
-      .upsert(record);
-
-    if (error) {
-      console.warn("Chat history save:", error.message);
-    }
-
+    const existing = chatHistory.findIndex((entry) => entry.id === item.id);
+    if (existing >= 0) chatHistory[existing] = item;
+    else chatHistory.push(item);
+    chatHistory = chatHistory.slice(-30);
+    localStorage.setItem("anisa_chat_history", JSON.stringify(chatHistory));
+    renderChatHistoryList();
   } catch (error) {
-    console.error("Save conversation error:", error);
+    console.warn("Could not save local chat history:", error);
+  }
+}
+
+function loadLocalConversationHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("anisa_chat_history") || "[]");
+    chatHistory = Array.isArray(saved) ? saved : [];
+  } catch {
+    chatHistory = [];
+  }
+  renderChatHistoryList();
+}
+
+async function saveChatToSupabase(userMessage, assistantMessage) {
+  if (!supabaseClient || !currentUser) return;
+  try {
+    const { error } = await supabaseClient.from(ANISA_CONFIG.chatHistoryTable).insert({
+      user_id: currentUser.id,
+      conversation_id: currentChatId,
+      user_message: userMessage,
+      assistant_message: assistantMessage
+    });
+    if (error) {
+      // Local history remains available if this optional table/schema is not configured.
+      console.warn("Chat history database save skipped:", error.message);
+    }
+  } catch (error) {
+    console.warn("Chat history save skipped:", error);
   }
 }
 
 /* =========================
-   8. IMAGE UPLOAD
+   5. SEND CHAT MESSAGE
 ========================= */
 
-function readImageAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+async function sendChatMessage(event) {
+  event?.preventDefault();
 
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(
-      new Error("Could not read the selected image.")
-    );
+  const input = $("message");
+  const sendButton = $("send");
+  const prompt = input?.value.trim() || "";
+  const imageFile = selectedImageFile;
 
-    reader.readAsDataURL(file);
-  });
-}
+  if (!prompt && !imageFile) return;
 
-function clearSelectedImage() {
-  selectedImageFile = null;
-
-  const preview = $("image-preview");
-  const input = $("image-input");
-  const image = $("selected-image");
-
-  if (preview) {
-    preview.hidden = true;
-  }
-
-  if (image) {
-    image.removeAttribute("src");
-  }
-
-  if (input) {
-    input.value = "";
-  }
-}
-
-$("image-button")?.addEventListener("click", () => {
-  $("image-input")?.click();
-});
-
-$("image-input")?.addEventListener("change", (event) => {
-  const file = event.target.files?.[0];
-
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    showStatus("Please select an image file.", "error");
-    event.target.value = "";
+  if (imageFile && imageFile.size > ANISA_CONFIG.maxImageBytes) {
+    showStatus("Image must be 5 MB or smaller.", "error");
     return;
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    showStatus("Image must be smaller than 10MB.", "error");
-    event.target.value = "";
+  const preview = selectedImageDataUrl;
+  appendChatMessage("user", prompt || "Please describe this image.", preview);
+  if (input) input.value = "";
+  removeSelectedImage();
+  if (!currentChatId) currentChatId = makeId();
+
+  const thinking = appendChatMessage("assistant", "ANISA AI is thinking...");
+  setButtonBusy(sendButton, true, "Thinking...");
+
+  try {
+    const formData = new FormData();
+    formData.append("message", prompt);
+    formData.append("language", currentLanguage);
+    formData.append("conversation_id", currentChatId);
+    if (imageFile) formData.append("image", imageFile);
+
+    const response = await fetch(ANISA_CONFIG.chatEndpoint, {
+      method: "POST",
+      body: formData,
+      headers: currentUser ? { "Authorization": `Bearer ${(await supabaseClient.auth.getSession()).data.session?.access_token || ""}` } : {}
+    });
+
+    let result;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) result = await response.json();
+    else result = { reply: await response.text() };
+
+    if (!response.ok) {
+      throw new Error(result.error || result.message || `Chat server error (${response.status}).`);
+    }
+
+    const answer = result.reply || result.response || result.message || result.answer || "I could not generate a response.";
+    if (thinking) thinking.querySelector(".message-content").textContent = answer;
+    saveLocalConversation();
+    await saveChatToSupabase(prompt, answer);
+  } catch (error) {
+    console.error("Chat error:", error);
+    if (thinking) thinking.querySelector(".message-content").textContent =
+      `Chat connection error: ${error.message}. Check that your backend route ${ANISA_CONFIG.chatEndpoint} is running.`;
+    saveLocalConversation();
+    showStatus("Could not connect to ANISA AI server.", "error");
+  } finally {
+    setButtonBusy(sendButton, false);
+  }
+}
+
+/* =========================
+   6. IMAGE UPLOAD PREVIEW
+========================= */
+
+function showImagePreview(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    showStatus("Please select an image file.", "error");
+    return;
+  }
+  if (file.size > ANISA_CONFIG.maxImageBytes) {
+    showStatus("Image must be 5 MB or smaller.", "error");
     return;
   }
 
   selectedImageFile = file;
-
-  const preview = $("image-preview");
-  const image = $("selected-image");
-
-  if (preview && image) {
-    if (image.dataset.objectUrl) {
-      URL.revokeObjectURL(image.dataset.objectUrl);
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-
-    image.src = objectUrl;
-    image.dataset.objectUrl = objectUrl;
-
-    preview.hidden = false;
-  }
-});
-
-$("remove-image")?.addEventListener("click", clearSelectedImage);
-
-/* =========================
-   9. VOICE INPUT
-========================= */
-
-function setupVoiceInput() {
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-  if (!SpeechRecognition) return;
-
-  recognition = new SpeechRecognition();
-
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.lang =
-    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
-
-  recognition.onstart = () => {
-    if ($("voice-status")) {
-      $("voice-status").textContent = "Listening...";
-    }
+  const reader = new FileReader();
+  reader.onload = () => {
+    selectedImageDataUrl = String(reader.result);
+    const image = $("selected-image");
+    if (image) image.src = selectedImageDataUrl;
+    setHidden($("image-preview"), false);
   };
-
-  recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
-
-    if ($("message")) {
-      $("message").value +=
-        ($("message").value ? " " : "") + transcript;
-    }
-  };
-
-  recognition.onerror = (event) => {
-    console.error("Voice recognition error:", event.error);
-    showStatus("Voice recognition failed.", "error");
-  };
-
-  recognition.onend = () => {
-    if ($("voice-status")) {
-      $("voice-status").textContent = "";
-    }
-  };
+  reader.readAsDataURL(file);
 }
 
-setupVoiceInput();
+function removeSelectedImage() {
+  selectedImageFile = null;
+  selectedImageDataUrl = null;
+  if ($("image-input")) $("image-input").value = "";
+  if ($("selected-image")) $("selected-image").src = "";
+  setHidden($("image-preview"), true);
+}
 
-$("voice-input")?.addEventListener("click", () => {
-  if (!recognition) {
-    showStatus(
-      "Your browser does not support voice recognition.",
-      "error"
-    );
+/* =========================
+   7. VOICE INPUT / SPEECH
+========================= */
+
+function startVoiceInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    showStatus("Voice input is not supported by this browser.", "error");
     return;
   }
 
-  recognition.lang =
-    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
+  const recognition = new SpeechRecognition();
+  recognition.lang = currentLanguage === "om" ? "en-US" :
+    currentLanguage === "am" ? "am-ET" :
+    currentLanguage === "sw" ? "sw-KE" : "en-US";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
 
-  try {
-    recognition.start();
-  } catch (error) {
-    console.warn("Voice recognition:", error);
-  }
-});
+  const status = $("voice-status");
+  if (status) status.textContent = "Listening...";
 
-/* =========================
-   10. TEXT TO SPEECH
-========================= */
+  recognition.onresult = (event) => {
+    const transcript = event.results?.[0]?.[0]?.transcript || "";
+    const input = $("message");
+    if (input) input.value = `${input.value} ${transcript}`.trim();
+    if (status) status.textContent = "";
+  };
+  recognition.onerror = () => {
+    if (status) status.textContent = "";
+    showStatus("Voice recognition could not hear you.", "error");
+  };
+  recognition.onend = () => {
+    if (status) status.textContent = "";
+  };
+  recognition.start();
+}
 
 function speakText(text) {
-  if (!("speechSynthesis" in window)) return;
-
+  if (!("speechSynthesis" in window)) {
+    showStatus("Text-to-speech is not supported.", "error");
+    return;
+  }
   window.speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(text);
-
-  utterance.lang =
-    SUPPORTED_LANGUAGES[getLanguage()]?.voice || "en-US";
-
-  utterance.rate = 1;
-
+  const utterance = new SpeechSynthesisUtterance(safeText(text));
+  utterance.lang = currentLanguage === "om" ? "en-US" : currentLanguage;
   window.speechSynthesis.speak(utterance);
 }
 
 /* =========================
-   11. SHORTS VIDEO
+   8. AUTH MODAL
 ========================= */
 
-$("short-file")?.addEventListener("change", (event) => {
-  const file = event.target.files?.[0];
-
-  if (!file) return;
-
-  if (!file.type.startsWith("video/")) {
-    showStatus("Please select a video file.", "error");
-    event.target.value = "";
-    return;
-  }
-
-  const preview = $("short-preview");
-
-  if (!preview) return;
-
-  preview.innerHTML = "";
-
-  const video = document.createElement("video");
-
-  video.src = URL.createObjectURL(file);
-  video.controls = true;
-  video.playsInline = true;
-
-  Object.assign(video.style, {
-    width: "100%",
-    maxWidth: "500px",
-    borderRadius: "12px"
-  });
-
-  preview.appendChild(video);
-});
-
-/* =========================
-   12. AUTH MODAL
-========================= */
-
-function openAuth(mode = "login") {
-  closeProfile();
-
+function openAuthModal(mode = "login") {
   authMode = mode;
-
-  const modal = $("auth-modal");
-
-  if (!modal) return;
-
-  modal.hidden = false;
-
-  if ($("auth-title")) {
-    $("auth-title").textContent =
-      mode === "register" ? "Create Account" : "Welcome Back";
-  }
-
-  if ($("auth-description")) {
-    $("auth-description").textContent =
-      mode === "register"
-        ? "Create your ANISA AI account."
-        : "Sign in to ANISA AI.";
-  }
-
-  if ($("auth-submit")) {
-    $("auth-submit").textContent =
-      mode === "register" ? "Register" : "Login";
-  }
-
-  if ($("auth-name-wrap")) {
-    $("auth-name-wrap").hidden = mode !== "register";
-  }
-
-  if ($("auth-switch")) {
-    $("auth-switch").textContent =
-      mode === "register"
-        ? "Already have an account? Login"
-        : "Create an account";
-  }
-
-  if ($("auth-message")) {
-    $("auth-message").textContent = "";
-  }
-
-  modal.setAttribute("aria-hidden", "false");
+  updateAuthModal();
+  setHidden($("auth-modal"), false);
 }
 
-function closeAuth() {
-  const modal = $("auth-modal");
-
-  if (modal) {
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-  }
+function closeAuthModal() {
+  setHidden($("auth-modal"), true);
 }
 
-$("auth-open")?.addEventListener("click", () => {
-  openAuth("login");
-});
-
-$("auth-close")?.addEventListener("click", closeAuth);
-
-$("auth-backdrop")?.addEventListener("click", closeAuth);
-
-$("auth-switch")?.addEventListener("click", () => {
-  openAuth(authMode === "login" ? "register" : "login");
-});
-
-/* =========================
-   13. PROFILE MODAL
-========================= */
-
-function openProfile() {
-  closeAuth();
-
-  if (!currentUser) {
-    openAuth("login");
-    return;
-  }
-
-  const modal = $("profile-details");
-
-  if (!modal) return;
-
-  modal.hidden = false;
-  modal.setAttribute("aria-hidden", "false");
-
-  updateAccountUI();
-  createProfilePictureControls();
+function updateAuthModal() {
+  const registering = authMode === "register";
+  if ($("auth-title")) $("auth-title").textContent = registering ? "Create Account" : "Welcome Back";
+  if ($("auth-description")) $("auth-description").textContent = registering ? "Join ANISA AI today." : "Sign in to your account.";
+  if ($("auth-submit")) $("auth-submit").textContent = registering ? "Register" : "Login";
+  if ($("auth-switch")) $("auth-switch").textContent = registering ? "Already have an account? Login" : "Create an account";
+  setHidden($("auth-name-wrap"), !registering);
+  if ($("auth-name")) $("auth-name").required = registering;
+  if ($("auth-message")) $("auth-message").textContent = "";
 }
 
-function closeProfile() {
-  const modal = $("profile-details");
-
-  if (modal) {
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-  }
-}
-
-$("profile-open")?.addEventListener("click", openProfile);
-$("profile-open-top")?.addEventListener("click", openProfile);
-$("profile-close")?.addEventListener("click", closeProfile);
-
-$("profile-details")?.addEventListener("click", (event) => {
-  if (event.target === $("profile-details")) {
-    closeProfile();
-  }
-});
-
-/* =========================
-   14. ACCOUNT UI
-========================= */
-
-function getDefaultAvatar() {
-  return "data:image/svg+xml," + encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
-      <rect width="100" height="100" rx="50" fill="#321078"/>
-      <text x="50" y="63" font-size="45" text-anchor="middle" fill="#fff">👤</text>
-    </svg>
-  `);
-}
-
-function updateAccountUI() {
-  const name =
-    currentUser?.user_metadata?.full_name ||
-    currentUser?.email?.split("@")[0] ||
-    "Welcome";
-
-  const email = currentUser?.email || "";
-
-  const avatarUrl =
-    currentUser?.user_metadata?.avatar_url ||
-    getDefaultAvatar();
-
-  if ($("account-name")) {
-    $("account-name").textContent = name;
-  }
-
-  if ($("account-status")) {
-    $("account-status").textContent = currentUser
-      ? email
-      : "Guest account · Sign in";
-  }
-
-  if ($("profile-name")) {
-    $("profile-name").textContent =
-      currentUser ? name : "My Profile";
-  }
-
-  if ($("profile-email")) {
-    $("profile-email").textContent = email;
-  }
-
-  if ($("profile-avatar")) {
-    $("profile-avatar").src = avatarUrl;
-    $("profile-avatar").alt = `${name} profile picture`;
-  }
-
-  if ($("account-avatar")) {
-    $("account-avatar").src = avatarUrl;
-  }
-
-  if ($("auth-open")) {
-    $("auth-open").hidden = !!currentUser;
-  }
-
-  if ($("profile-open")) {
-    $("profile-open").hidden = !currentUser;
-  }
-
-  if ($("profile-open-top")) {
-    $("profile-open-top").title =
-      currentUser ? "My Profile" : "Login / Register";
-  }
-}
-
-/* =========================
-   15. PROFILE PICTURE CONTROLS
-========================= */
-
-function createProfilePictureControls() {
-  const modal = $("profile-details");
-
-  if (!modal) return;
-
-  const container =
-    modal.querySelector(".profile-card") || modal;
-
-  if ($("anisa-profile-picture-controls")) {
-    return;
-  }
-
-  const section = document.createElement("div");
-
-  section.id = "anisa-profile-picture-controls";
-
-  Object.assign(section.style, {
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-    marginTop: "15px",
-    width: "100%"
-  });
-
-  const uploadButton = document.createElement("button");
-
-  uploadButton.type = "button";
-  uploadButton.textContent = "Change Profile Picture";
-
-  const fileInput = document.createElement("input");
-
-  fileInput.type = "file";
-  fileInput.accept = "image/*";
-  fileInput.hidden = true;
-
-  const removeButton = document.createElement("button");
-
-  removeButton.type = "button";
-  removeButton.textContent = "Remove Profile Picture";
-
-  function styleButton(button, background = "#321078") {
-    Object.assign(button.style, {
-      padding: "11px",
-      border: "none",
-      borderRadius: "9px",
-      cursor: "pointer",
-      background,
-      color: "#fff",
-      fontWeight: "600"
-    });
-  }
-
-  styleButton(uploadButton);
-  styleButton(removeButton, "#b42318");
-
-  uploadButton.addEventListener("click", () => {
-    fileInput.click();
-  });
-
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files?.[0];
-
-    if (file) {
-      await uploadProfilePicture(file);
-      fileInput.value = "";
-    }
-  });
-
-  removeButton.addEventListener("click", removeProfilePicture);
-
-  section.append(uploadButton, fileInput, removeButton);
-  container.appendChild(section);
-}
-
-/* =========================
-   16. UPLOAD PROFILE PICTURE
-========================= */
-
-async function uploadProfilePicture(file) {
-  if (!supabaseClient || !currentUser) {
-    showStatus("Please sign in first.", "error");
-    return;
-  }
-
-  if (!file.type.startsWith("image/")) {
-    showStatus("Please select an image file.", "error");
-    return;
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    showStatus("Image must be smaller than 5MB.", "error");
-    return;
-  }
-
-  try {
-    showStatus("Uploading profile picture...");
-
-    const extension =
-      file.name.split(".").pop()?.toLowerCase() || "jpg";
-
-    const filePath =
-      `${currentUser.id}/${Date.now()}.${extension}`;
-
-    const { error: uploadError } =
-      await supabaseClient.storage
-        .from("avatars")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: true,
-          contentType: file.type
-        });
-
-    if (uploadError) throw uploadError;
-
-    const { data: publicData } =
-      supabaseClient.storage
-        .from("avatars")
-        .getPublicUrl(filePath);
-
-    const avatarUrl = publicData.publicUrl;
-
-    const { data: updatedUser, error: updateError } =
-      await supabaseClient.auth.updateUser({
-        data: {
-          avatar_url: avatarUrl
-        }
-      });
-
-    if (updateError) throw updateError;
-
-    currentUser = updatedUser.user || currentUser;
-
-    const { error: profileError } =
-      await supabaseClient
-        .from("profiles")
-        .upsert({
-          id: currentUser.id,
-          full_name:
-            currentUser.user_metadata?.full_name || "",
-          email: currentUser.email,
-          avatar_url: avatarUrl,
-          updated_at: new Date().toISOString()
-        });
-
-    if (profileError) {
-      console.warn("Profile table update:", profileError.message);
-    }
-
-    updateAccountUI();
-
-    showStatus(
-      "Profile picture updated successfully.",
-      "success"
-    );
-
-  } catch (error) {
-    console.error("Avatar upload error:", error);
-
-    showStatus(
-      `Profile picture upload failed: ${error.message}`,
-      "error"
-    );
-  }
-}
-
-/* =========================
-   17. REMOVE PROFILE PICTURE
-========================= */
-
-async function removeProfilePicture() {
-  if (!supabaseClient || !currentUser) return;
-
-  try {
-    const { data, error } =
-      await supabaseClient.auth.updateUser({
-        data: {
-          avatar_url: null
-        }
-      });
-
-    if (error) throw error;
-
-    currentUser = data.user || currentUser;
-
-    const { error: profileError } =
-      await supabaseClient
-        .from("profiles")
-        .upsert({
-          id: currentUser.id,
-          full_name:
-            currentUser.user_metadata?.full_name || "",
-          email: currentUser.email,
-          avatar_url: null,
-          updated_at: new Date().toISOString()
-        });
-
-    if (profileError) {
-      console.warn(profileError.message);
-    }
-
-    updateAccountUI();
-
-    showStatus("Profile picture removed.", "success");
-
-  } catch (error) {
-    console.error("Remove avatar error:", error);
-    showStatus(error.message, "error");
-  }
-}
-
-/* =========================
-   18. LOGIN / REGISTER
-========================= */
-
-$("auth-form")?.addEventListener("submit", async (event) => {
+async function handleAuthSubmit(event) {
   event.preventDefault();
-
   if (!supabaseClient) {
-    showStatus("Supabase is not initialized.", "error");
+    showStatus("Supabase is not configured. Check /api/config.", "error");
     return;
   }
 
   const email = $("auth-email")?.value.trim();
-  const password = $("auth-password")?.value;
+  const password = $("auth-password")?.value || "";
   const fullName = $("auth-name")?.value.trim();
-
-  const message = $("auth-message");
-  const submitButton = $("auth-submit");
-
-  if (!email || !password) {
-    showStatus("Please enter email and password.", "error");
-    return;
-  }
-
-  if (authMode === "register" && password.length < 6) {
-    showStatus("Password must contain at least 6 characters.", "error");
-    return;
-  }
-
-  if (submitButton) {
-    submitButton.disabled = true;
-    submitButton.textContent = "Please wait...";
-  }
-
-  if (message) message.textContent = "";
+  const button = $("auth-submit");
+  setButtonBusy(button, true, "Please wait...");
 
   try {
     if (authMode === "register") {
-      const { data, error } =
-        await supabaseClient.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              full_name: fullName || email.split("@")[0]
-            }
-          }
-        });
-
+      const { data, error } = await supabaseClient.auth.signUp({
+        email, password, options: { data: { full_name: fullName } }
+      });
       if (error) throw error;
 
-      if (data.session && data.user) {
+      if (data.user && data.session) {
         currentUser = data.user;
-
-        await ensureMyProfile();
-
-        closeAuth();
-        closeProfile();
-        updateAccountUI();
-
-        showStatus("Account created successfully!", "success");
-
+        await ensureProfile(fullName);
+        closeAuthModal();
+        showStatus("Account created successfully.", "success");
       } else {
-        if (message) {
-          message.textContent =
-            "Account created. Please verify your email.";
-        }
-
-        showStatus(
-          "Please verify your email before signing in.",
-          "success"
-        );
+        if ($("auth-message")) $("auth-message").textContent =
+          "Account created. Check your email to confirm, then log in.";
       }
-
     } else {
-      const { data, error } =
-        await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
-
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error) throw error;
-
       currentUser = data.user;
-
-      await ensureMyProfile();
-
-      closeAuth();
-      closeProfile();
-      updateAccountUI();
-
-      await loadConversations();
-      renderSocialPage();
-
-      showStatus("Login successful!", "success");
+      await ensureProfile();
+      closeAuthModal();
+      showStatus("Welcome back!", "success");
     }
-
   } catch (error) {
     console.error("Authentication error:", error);
-
-    if (message) {
-      message.textContent = error.message;
-    }
-
-    showStatus(error.message, "error");
-
+    if ($("auth-message")) $("auth-message").textContent = error.message || "Authentication failed.";
+    else showStatus(error.message || "Authentication failed.", "error");
   } finally {
-    if (submitButton) {
-      submitButton.disabled = false;
-      submitButton.textContent =
-        authMode === "register" ? "Register" : "Login";
-    }
-  }
-});
-
-/* =========================
-   19. CREATE / UPDATE PROFILE
-========================= */
-
-async function ensureMyProfile() {
-  if (!supabaseClient || !currentUser) return;
-
-  const profile = {
-    id: currentUser.id,
-    full_name:
-      currentUser.user_metadata?.full_name ||
-      currentUser.email?.split("@")[0] ||
-      "ANISA User",
-    email: currentUser.email,
-    avatar_url:
-      currentUser.user_metadata?.avatar_url || null,
-    updated_at: new Date().toISOString()
-  };
-
-  const { error } = await supabaseClient
-    .from("profiles")
-    .upsert(profile);
-
-  if (error) {
-    console.warn("Profile creation:", error.message);
+    setButtonBusy(button, false);
   }
 }
 
 /* =========================
-   20. LOGOUT
+   9. PROFILE / ACCOUNT
 ========================= */
 
-async function logoutUser() {
-  if (!supabaseClient) {
-    showStatus("Supabase is not connected.", "error");
+async function ensureProfile(fullName = "") {
+  if (!supabaseClient || !currentUser) return null;
+
+  const { data: existing, error: readError } = await supabaseClient
+    .from(ANISA_CONFIG.profilesTable)
+    .select("*")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (readError) console.warn("Profile lookup:", readError.message);
+
+  const name = fullName || currentUser.user_metadata?.full_name || currentUser.email?.split("@")[0] || "ANISA User";
+
+  if (!existing) {
+    const { data, error } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+      .upsert({
+        id: currentUser.id,
+        full_name: name,
+        email: currentUser.email,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) {
+      console.warn("Profile create:", error.message);
+      currentProfile = { id: currentUser.id, full_name: name, email: currentUser.email };
+    } else currentProfile = data;
+  } else {
+    currentProfile = existing;
+    if (fullName && existing.full_name !== fullName) {
+      const { data } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+        .update({ full_name: fullName, updated_at: new Date().toISOString() })
+        .eq("id", currentUser.id).select().maybeSingle();
+      if (data) currentProfile = data;
+    }
+  }
+
+  renderAccount();
+  return currentProfile;
+}
+
+function renderAccount() {
+  const profile = currentProfile || {};
+  const name = profile.full_name || currentUser?.user_metadata?.full_name || "ANISA User";
+  if ($("profile-name")) $("profile-name").textContent = name;
+  if ($("profile-email")) $("profile-email").textContent = currentUser?.email || profile.email || "";
+  if ($("profile-avatar")) {
+    $("profile-avatar").src = profile.avatar_url || "";
+    $("profile-avatar").alt = `${name} profile picture`;
+  }
+}
+
+function openProfileModal() {
+  if (!requireLogin()) return;
+  renderAccount();
+  setHidden($("profile-details"), false);
+}
+
+function closeProfileModal() {
+  setHidden($("profile-details"), true);
+}
+
+async function logout() {
+  if (supabaseClient) {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) {
+      showStatus(error.message, "error");
+      return;
+    }
+  }
+  currentUser = null;
+  currentProfile = null;
+  closeProfileModal();
+  renderAccount();
+  showStatus("You have signed out.", "success");
+  loadFriendRequests();
+  loadFriends();
+}
+
+/* =========================
+   10. AVATAR UPLOAD
+========================= */
+
+async function uploadProfilePicture(file) {
+  if (!requireLogin()) return;
+  if (!file || !file.type.startsWith("image/")) {
+    showStatus("Please select an image.", "error");
+    return;
+  }
+  if (file.size > ANISA_CONFIG.maxImageBytes) {
+    showStatus("Image must be 5 MB or smaller.", "error");
     return;
   }
 
-  const button = $("auth-logout");
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Logging out...";
-  }
-
   try {
-    const { error } = await supabaseClient.auth.signOut();
+    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${currentUser.id}/${makeId()}.${extension}`;
+    const { error: uploadError } = await supabaseClient.storage
+      .from(ANISA_CONFIG.avatarsBucket).upload(path, file, { upsert: true, contentType: file.type });
+    if (uploadError) throw uploadError;
 
+    const avatarUrl = getPublicUrl(ANISA_CONFIG.avatarsBucket, path);
+    const { data, error } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+      .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+      .eq("id", currentUser.id).select().single();
     if (error) throw error;
-
-    currentUser = null;
-
-    closeProfile();
-    closeAuth();
-
-    updateAccountUI();
-    renderSocialPage();
-
-    showStatus("Logout successful.", "success");
-
+    currentProfile = data;
+    renderAccount();
+    showStatus("Profile picture updated.", "success");
   } catch (error) {
-    console.error("Logout error:", error);
+    console.error(error);
+    showStatus(error.message || "Could not upload profile picture.", "error");
+  }
+}
+
+async function removeProfilePicture() {
+  if (!requireLogin()) return;
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+    .update({ avatar_url: null, updated_at: new Date().toISOString() })
+    .eq("id", currentUser.id).select().single();
+  if (error) {
     showStatus(error.message, "error");
-
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Logout";
-    }
+    return;
   }
-}
-
-$("auth-logout")?.addEventListener("click", logoutUser);
-
-/* =========================
-   21. LOAD CHAT HISTORY
-========================= */
-
-async function loadConversations() {
-  if (!supabaseClient || !currentUser) return;
-
-  try {
-    const { data, error } = await supabaseClient
-      .from("chat_history")
-      .select("*")
-      .eq("user_id", currentUser.id)
-      .order("updated_at", { ascending: false })
-      .limit(30);
-
-    if (error) throw error;
-
-    const list = $("history-list");
-
-    if (!list) return;
-
-    list.innerHTML = "";
-
-    if (!data || data.length === 0) {
-      if ($("history-empty")) {
-        $("history-empty").hidden = false;
-      }
-
-      return;
-    }
-
-    if ($("history-empty")) {
-      $("history-empty").hidden = true;
-    }
-
-    data.forEach((conversation) => {
-      const button = document.createElement("button");
-
-      button.type = "button";
-      button.className = "history-item";
-      button.textContent =
-        conversation.title || "ANISA Chat";
-
-      button.addEventListener("click", () => {
-        chatHistory = Array.isArray(conversation.messages)
-          ? conversation.messages
-          : [];
-
-        currentConversationId = conversation.id;
-
-        saveLocalHistory();
-        renderMessages();
-        renderChatHistory();
-
-        $("history-panel")?.classList.remove("open");
-
-        openPage("ai");
-      });
-
-      list.appendChild(button);
-    });
-
-  } catch (error) {
-    console.error("Load conversations error:", error);
-  }
+  currentProfile = data;
+  renderAccount();
+  showStatus("Profile picture removed.", "success");
 }
 
 /* =========================
-   22. FRIENDS PAGE
-========================= */
-
-function renderSocialPage() {
-  const page = $("page-social");
-
-  if (!page) return;
-
-  // Keep the existing HTML. Do not replace the social page.
-
-  const searchInput = $("friend-search");
-  const results = $("friend-search-results");
-
-  if (!searchInput || !results) return;
-
-  let searchButton = $("friend-search-button");
-
-  if (!searchButton) {
-    searchButton = document.createElement("button");
-
-    searchButton.id = "friend-search-button";
-    searchButton.type = "button";
-    searchButton.textContent = "Search";
-
-    searchInput.insertAdjacentElement(
-      "afterend",
-      searchButton
-    );
-
-    searchButton.addEventListener("click", searchFriends);
-  }
-
-  if (!searchInput.dataset.listenerAdded) {
-    searchInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        searchFriends();
-      }
-    });
-
-    searchInput.dataset.listenerAdded = "true";
-  }
-
-  if (currentUser) {
-    loadFriendRequests();
-    loadFriends();
-
-  } else {
-    if ($("friend-requests")) {
-      $("friend-requests").textContent =
-        "Please sign in to view friend requests.";
-    }
-
-    if ($("friends-list")) {
-      $("friends-list").textContent =
-        "Please sign in to view your friends.";
-    }
-  }
-}
-
-/* =========================
-   23. SEARCH FRIENDS
+   11. FRIENDS
 ========================= */
 
 async function searchFriends() {
-  if (!supabaseClient || !currentUser) {
-    showStatus("Please sign in first.", "error");
-    return;
-  }
-
-  const search = $("friend-search")?.value.trim();
-
-  if (!search) {
-    showStatus("Enter a name or email.", "error");
-    return;
-  }
-
   const results = $("friend-search-results");
-
+  const term = $("friend-search")?.value.trim();
   if (!results) return;
+  if (!term) {
+    results.textContent = "Search for people to connect with.";
+    return;
+  }
+  if (!supabaseClient) return;
+
+  if (!currentUser) {
+    results.textContent = "Please sign in to search for friends.";
+    return;
+  }
 
   results.textContent = "Searching...";
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+    .select("id,full_name,email,avatar_url,username")
+    .or(`full_name.ilike.%${term}%,email.ilike.%${term}%,username.ilike.%${term}%`)
+    .neq("id", currentUser.id)
+    .limit(20);
 
-  try {
-    const safeSearch = search.replace(/[,%()]/g, "");
-
-    const { data, error } = await supabaseClient
-      .from("profiles")
-      .select("id, full_name, email, avatar_url")
-      .or(
-        `full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%`
-      )
-      .neq("id", currentUser.id)
-      .limit(20);
-
-    if (error) throw error;
-
-    results.innerHTML = "";
-
-    if (!data || data.length === 0) {
-      results.textContent = "No users found.";
-      return;
-    }
-
-    data.forEach((user) => {
-      const row = document.createElement("div");
-
-      Object.assign(row.style, {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "10px",
-        padding: "12px",
-        marginBottom: "8px",
-        border: "1px solid #ddd",
-        borderRadius: "10px"
-      });
-
-      const name = document.createElement("span");
-
-      name.textContent =
-        `${user.full_name || "ANISA User"} (${user.email || ""})`;
-
-      const button = document.createElement("button");
-
-      button.type = "button";
-      button.textContent = "Add Friend";
-
-      button.addEventListener("click", () => {
-        sendFriendRequest(user.id);
-      });
-
-      row.append(name, button);
-      results.appendChild(row);
-    });
-
-  } catch (error) {
-    console.error("Friend search error:", error);
-
+  if (error) {
+    console.error(error);
     results.textContent = error.message;
-    showStatus(error.message, "error");
+    return;
   }
+
+  results.innerHTML = "";
+  if (!data?.length) {
+    results.textContent = "No users found.";
+    return;
+  }
+
+  data.forEach((user) => {
+    const row = document.createElement("div");
+    row.className = "social-user";
+    const name = document.createElement("span");
+    name.textContent = `${user.full_name || user.username || "ANISA User"} (${user.email || ""})`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Add Friend";
+    button.addEventListener("click", () => sendFriendRequest(user.id, button));
+    row.append(name, button);
+    results.appendChild(row);
+  });
 }
 
-/* =========================
-   24. SEND FRIEND REQUEST
-========================= */
+async function sendFriendRequest(receiverId, button = null) {
+  if (!requireLogin()) return;
+  if (receiverId === currentUser.id) return;
 
-async function sendFriendRequest(receiverId) {
-  if (!supabaseClient || !currentUser) return;
-
+  setButtonBusy(button, true, "Sending...");
   try {
-    const { data: existing, error: checkError } =
-      await supabaseClient
-        .from("friend_requests")
-        .select("id,status")
-        .or(
-          `and(sender_id.eq.${currentUser.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${currentUser.id})`
-        )
-        .limit(1);
+    const { data: existing, error: checkError } = await supabaseClient
+      .from(ANISA_CONFIG.friendRequestsTable)
+      .select("id,status")
+      .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${currentUser.id})`)
+      .limit(1);
 
     if (checkError) throw checkError;
-
     if (existing?.length) {
-      showStatus("A friend request already exists.", "info");
+      showStatus("A friend request or friendship already exists.", "info");
       return;
     }
 
-    const { error } = await supabaseClient
-      .from("friend_requests")
-      .insert({
-        sender_id: currentUser.id,
-        receiver_id: receiverId,
-        status: "pending"
-      });
-
+    const { error } = await supabaseClient.from(ANISA_CONFIG.friendRequestsTable).insert({
+      sender_id: currentUser.id,
+      receiver_id: receiverId,
+      status: "pending"
+    });
     if (error) throw error;
-
     showStatus("Friend request sent.", "success");
-
   } catch (error) {
-    console.error("Send friend request error:", error);
-    showStatus(error.message, "error");
+    console.error("Friend request error:", error);
+    showStatus(error.message || "Could not send friend request.", "error");
+  } finally {
+    setButtonBusy(button, false);
   }
 }
-
-/* =========================
-   25. LOAD FRIEND REQUESTS
-========================= */
 
 async function loadFriendRequests() {
-  if (!supabaseClient || !currentUser) return;
-
   const container = $("friend-requests");
-
   if (!container) return;
-
-  container.textContent = "Loading...";
-
-  try {
-    const { data, error } = await supabaseClient
-      .from("friend_requests")
-      .select("*")
-      .eq("receiver_id", currentUser.id)
-      .eq("status", "pending");
-
-    if (error) throw error;
-
-    container.innerHTML = "";
-
-    if (!data || data.length === 0) {
-      container.textContent = "No friend requests.";
-      return;
-    }
-
-    for (const request of data) {
-      const { data: profile, error: profileError } =
-        await supabaseClient
-          .from("profiles")
-          .select("full_name,email")
-          .eq("id", request.sender_id)
-          .maybeSingle();
-
-      if (profileError) {
-        console.warn(profileError.message);
-      }
-
-      const row = document.createElement("div");
-
-      row.style.marginBottom = "10px";
-
-      const name = document.createElement("span");
-
-      name.textContent =
-        profile?.full_name || profile?.email || "ANISA User";
-
-      const accept = document.createElement("button");
-
-      accept.type = "button";
-      accept.textContent = "Accept";
-
-      accept.addEventListener("click", () => {
-        respondFriendRequest(request.id, "accepted");
-      });
-
-      const reject = document.createElement("button");
-
-      reject.type = "button";
-      reject.textContent = "Reject";
-
-      reject.addEventListener("click", () => {
-        respondFriendRequest(request.id, "rejected");
-      });
-
-      row.append(name, " ", accept, " ", reject);
-      container.appendChild(row);
-    }
-
-  } catch (error) {
-    console.error("Friend requests error:", error);
-    container.textContent = error.message;
+  if (!supabaseClient || !currentUser) {
+    container.textContent = "Sign in to view friend requests.";
+    return;
   }
-}
 
-/* =========================
-   26. ACCEPT / REJECT REQUEST
-========================= */
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.friendRequestsTable)
+    .select("id,sender_id,receiver_id,status,created_at,profiles:sender_id(full_name,email)")
+    .eq("receiver_id", currentUser.id)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.warn("Friend requests:", error.message);
+    container.textContent = `Could not load requests: ${error.message}`;
+    return;
+  }
+
+  container.innerHTML = "";
+  if (!data?.length) {
+    container.textContent = "No pending requests.";
+    return;
+  }
+
+  data.forEach((request) => {
+    const row = document.createElement("div");
+    row.className = "social-user";
+    const label = document.createElement("span");
+    label.textContent = request.profiles?.full_name || request.profiles?.email || "ANISA User";
+    const actions = document.createElement("div");
+    const accept = document.createElement("button");
+    accept.textContent = "Accept";
+    accept.addEventListener("click", () => respondFriendRequest(request.id, "accepted"));
+    const reject = document.createElement("button");
+    reject.textContent = "Reject";
+    reject.addEventListener("click", () => respondFriendRequest(request.id, "rejected"));
+    actions.append(accept, reject);
+    row.append(label, actions);
+    container.appendChild(row);
+  });
+}
 
 async function respondFriendRequest(requestId, status) {
-  if (!supabaseClient || !currentUser) return;
-
-  try {
-    const { error } = await supabaseClient
-      .from("friend_requests")
-      .update({
-        status,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", requestId)
-      .eq("receiver_id", currentUser.id);
-
-    if (error) throw error;
-
-    showStatus(
-      status === "accepted"
-        ? "Friend request accepted."
-        : "Friend request rejected.",
-      "success"
-    );
-
-    await loadFriendRequests();
-    await loadFriends();
-
-  } catch (error) {
-    console.error("Friend response error:", error);
+  if (!requireLogin()) return;
+  const { error } = await supabaseClient.from(ANISA_CONFIG.friendRequestsTable)
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", requestId)
+    .eq("receiver_id", currentUser.id);
+  if (error) {
     showStatus(error.message, "error");
+    return;
   }
+  showStatus(status === "accepted" ? "Friend request accepted." : "Friend request rejected.", "success");
+  loadFriendRequests();
+  loadFriends();
 }
-
-/* =========================
-   27. LOAD FRIENDS
-========================= */
 
 async function loadFriends() {
-  if (!supabaseClient || !currentUser) return;
-
   const container = $("friends-list");
-
   if (!container) return;
-
-  container.textContent = "Loading...";
-
-  try {
-    const { data, error } = await supabaseClient
-      .from("friend_requests")
-      .select("*")
-      .eq("status", "accepted")
-      .or(
-        `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
-      );
-
-    if (error) throw error;
-
-    container.innerHTML = "";
-
-    if (!data || data.length === 0) {
-      container.textContent = "You have no friends yet.";
-      return;
-    }
-
-    for (const friendship of data) {
-      const friendId =
-        friendship.sender_id === currentUser.id
-          ? friendship.receiver_id
-          : friendship.sender_id;
-
-      const { data: profile, error: profileError } =
-        await supabaseClient
-          .from("profiles")
-          .select("full_name,email")
-          .eq("id", friendId)
-          .maybeSingle();
-
-      if (profileError) {
-        console.warn(profileError.message);
-      }
-
-      const row = document.createElement("div");
-
-      Object.assign(row.style, {
-        padding: "12px",
-        marginBottom: "8px",
-        border: "1px solid #ddd",
-        borderRadius: "10px",
-        display: "flex",
-        justifyContent: "space-between",
-        gap: "10px"
-      });
-
-      const name = document.createElement("span");
-
-      name.textContent =
-        profile?.full_name || profile?.email || "ANISA User";
-
-      const remove = document.createElement("button");
-
-      remove.type = "button";
-      remove.textContent = "Remove";
-
-      remove.addEventListener("click", () => {
-        removeFriend(friendship.id);
-      });
-
-      row.append(name, remove);
-      container.appendChild(row);
-    }
-
-  } catch (error) {
-    console.error("Load friends error:", error);
-    container.textContent = error.message;
+  if (!supabaseClient || !currentUser) {
+    container.textContent = "Sign in to view your friends.";
+    return;
   }
-}
 
-/* =========================
-   28. REMOVE FRIEND
-========================= */
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.friendRequestsTable)
+    .select("id,sender_id,receiver_id,status")
+    .eq("status", "accepted")
+    .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`);
+
+  if (error) {
+    console.warn("Friends:", error.message);
+    container.textContent = `Could not load friends: ${error.message}`;
+    return;
+  }
+
+  container.innerHTML = "";
+  if (!data?.length) {
+    container.textContent = "You have no friends yet.";
+    return;
+  }
+
+  const otherIds = data.map((item) => item.sender_id === currentUser.id ? item.receiver_id : item.sender_id);
+  const { data: profiles, error: profileError } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+    .select("id,full_name,email")
+    .in("id", otherIds);
+  if (profileError) {
+    container.textContent = profileError.message;
+    return;
+  }
+
+  data.forEach((friendship) => {
+    const otherId = friendship.sender_id === currentUser.id ? friendship.receiver_id : friendship.sender_id;
+    const profile = profiles?.find((item) => item.id === otherId);
+    const row = document.createElement("div");
+    row.className = "social-user";
+    const name = document.createElement("span");
+    name.textContent = profile?.full_name || profile?.email || "ANISA User";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => removeFriend(friendship.id));
+    row.append(name, remove);
+    container.appendChild(row);
+  });
+}
 
 async function removeFriend(friendshipId) {
-  if (!supabaseClient || !currentUser) return;
+  if (!requireLogin()) return;
+  if (!confirm("Remove this friend?")) return;
+  const { error } = await supabaseClient.from(ANISA_CONFIG.friendRequestsTable)
+    .delete().eq("id", friendshipId)
+    .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`);
+  if (error) {
+    showStatus(error.message, "error");
+    return;
+  }
+  showStatus("Friend removed.", "success");
+  loadFriends();
+}
 
-  const confirmed = window.confirm(
-    "Are you sure you want to remove this friend?"
-  );
+/* =========================
+   12. SOCIAL UI CONTAINERS
+========================= */
 
-  if (!confirmed) return;
+function ensureSocialContainers() {
+  const home = $("page-home");
+  if (home && !$("home-feed")) {
+    const section = document.createElement("section");
+    section.id = "home-feed";
+    section.className = "anisa-feed-section";
+    section.innerHTML = `
+      <div class="section-heading"><div><h2>ANISA Home Feed</h2><p>Posts from the ANISA community.</p></div></div>
+      <div id="home-composer" class="upload-card"></div>
+      <div id="home-posts"></div>`;
+    const bottom = home.querySelector(".home-bottom");
+    home.insertBefore(section, bottom || null);
+  }
+
+  const social = $("page-social");
+  if (social && !$("social-feed")) {
+    const section = document.createElement("section");
+    section.id = "social-feed";
+    section.className = "anisa-feed-section";
+    section.innerHTML = `
+      <div class="upload-card">
+        <h2>📝 Create a Post</h2>
+        <textarea id="social-post-caption" rows="3" placeholder="What would you like to share?"></textarea>
+        <input id="social-post-file" type="file" accept="image/*,video/*">
+        <button id="social-post-submit" type="button">Publish Post</button>
+      </div>
+      <div id="social-posts"></div>`;
+    social.appendChild(section);
+  }
+
+  renderPostComposer();
+}
+
+function renderPostComposer() {
+  const composer = $("home-composer");
+  if (!composer) return;
+  composer.innerHTML = `
+    <h3>Share an update</h3>
+    <textarea id="home-post-caption" rows="3" placeholder="What is on your mind?"></textarea>
+    <input id="home-post-file" type="file" accept="image/*,video/*">
+    <button id="home-post-submit" type="button">Publish</button>`;
+  $("home-post-submit")?.addEventListener("click", () => createPost("home"));
+  $("social-post-submit")?.addEventListener("click", () => createPost("social"));
+}
+
+/* =========================
+   13. SOCIAL POSTS
+========================= */
+
+async function createPost(source = "social") {
+  if (!requireLogin()) return;
+
+  const caption = $(source === "home" ? "home-post-caption" : "social-post-caption")?.value.trim() || "";
+  const file = $(source === "home" ? "home-post-file" : "social-post-file")?.files?.[0] || null;
+
+  if (!caption && !file) {
+    showStatus("Write something or choose a photo/video.", "error");
+    return;
+  }
+  if (file && file.size > ANISA_CONFIG.maxPostMediaBytes) {
+    showStatus("Post media must be 50 MB or smaller.", "error");
+    return;
+  }
 
   try {
-    const { error } = await supabaseClient
-      .from("friend_requests")
-      .delete()
-      .eq("id", friendshipId);
+    let mediaUrl = null;
+    let mediaType = null;
 
+    if (file) {
+      const extension = file.name.split(".").pop()?.toLowerCase() || "bin";
+      const path = `${currentUser.id}/${makeId()}.${extension}`;
+      const { error: uploadError } = await supabaseClient.storage.from(ANISA_CONFIG.postsBucket)
+        .upload(path, file, { upsert: false, contentType: file.type });
+      if (uploadError) throw uploadError;
+      mediaUrl = getPublicUrl(ANISA_CONFIG.postsBucket, path);
+      mediaType = file.type.startsWith("video/") ? "video" : "image";
+    }
+
+    const { error } = await supabaseClient.from(ANISA_CONFIG.postsTable).insert({
+      user_id: currentUser.id,
+      caption,
+      media_url: mediaUrl,
+      media_type: mediaType
+    });
     if (error) throw error;
 
-    showStatus("Friend removed.", "success");
-
-    await loadFriends();
-
+    const captionInput = $(source === "home" ? "home-post-caption" : "social-post-caption");
+    const fileInput = $(source === "home" ? "home-post-file" : "social-post-file");
+    if (captionInput) captionInput.value = "";
+    if (fileInput) fileInput.value = "";
+    showStatus("Post published.", "success");
+    await loadSocialFeed();
   } catch (error) {
-    console.error("Remove friend error:", error);
-    showStatus(error.message, "error");
+    console.error("Create post:", error);
+    showStatus(error.message || "Could not publish post.", "error");
+  }
+}
+
+function renderPostCard(post, profile, target) {
+  const card = document.createElement("article");
+  card.className = "upload-card anisa-post";
+  card.dataset.postId = post.id;
+
+  const header = document.createElement("div");
+  header.className = "social-user";
+  const author = document.createElement("strong");
+  author.textContent = profile?.full_name || profile?.username || "ANISA User";
+  author.style.cursor = "pointer";
+  author.addEventListener("click", () => openPublicProfile(post.user_id));
+  const date = document.createElement("small");
+  date.textContent = formatDate(post.created_at);
+  header.append(author, date);
+
+  const caption = document.createElement("p");
+  caption.textContent = post.caption || "";
+
+  card.append(header);
+  if (caption.textContent) card.append(caption);
+
+  if (post.media_url) {
+    if (post.media_type === "video") {
+      const video = document.createElement("video");
+      video.src = post.media_url;
+      video.controls = true;
+      video.playsInline = true;
+      video.style.width = "100%";
+      video.style.maxHeight = "520px";
+      card.appendChild(video);
+    } else {
+      const image = document.createElement("img");
+      image.src = post.media_url;
+      image.alt = "Post image";
+      image.loading = "lazy";
+      image.style.width = "100%";
+      image.style.maxHeight = "520px";
+      image.style.objectFit = "contain";
+      card.appendChild(image);
+    }
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "post-actions";
+  const like = document.createElement("button");
+  like.type = "button";
+  like.textContent = "❤️ Like";
+  like.addEventListener("click", () => togglePostLike(post.id, "like"));
+  const love = document.createElement("button");
+  love.type = "button";
+  love.textContent = "😍 Love";
+  love.addEventListener("click", () => togglePostLike(post.id, "love"));
+  const commentButton = document.createElement("button");
+  commentButton.type = "button";
+  commentButton.textContent = "💬 Comment";
+  commentButton.addEventListener("click", () => {
+    const box = card.querySelector(".post-comment-input");
+    box?.focus();
+  });
+  const share = document.createElement("button");
+  share.type = "button";
+  share.textContent = "↗ Share";
+  share.addEventListener("click", () => sharePost(post.id));
+  actions.append(like, love, commentButton, share);
+  card.appendChild(actions);
+
+  const commentArea = document.createElement("div");
+  commentArea.className = "post-comments";
+  const commentInput = document.createElement("input");
+  commentInput.className = "post-comment-input";
+  commentInput.placeholder = "Write a comment...";
+  const commentSend = document.createElement("button");
+  commentSend.type = "button";
+  commentSend.textContent = "Send";
+  commentSend.addEventListener("click", async () => {
+    await addPostComment(post.id, commentInput.value);
+    commentInput.value = "";
+    loadPostComments(post.id, commentArea);
+  });
+  commentArea.append(commentInput, commentSend);
+  card.appendChild(commentArea);
+
+  const commentsList = document.createElement("div");
+  commentsList.className = "post-comments-list";
+  commentArea.appendChild(commentsList);
+  loadPostComments(post.id, commentsList);
+
+  if (currentUser?.id === post.user_id) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete post";
+    remove.addEventListener("click", () => deletePost(post.id));
+    card.appendChild(remove);
+  }
+
+  target.appendChild(card);
+}
+
+async function loadSocialFeed() {
+  if (!supabaseClient) return;
+  const containers = [$("social-posts"), $("home-posts")].filter(Boolean);
+  if (!containers.length) return;
+  containers.forEach((node) => { node.innerHTML = "<p>Loading posts...</p>"; });
+
+  const { data: posts, error } = await supabaseClient.from(ANISA_CONFIG.postsTable)
+    .select("id,user_id,caption,media_url,media_type,created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    containers.forEach((node) => { node.textContent = `Could not load posts: ${error.message}`; });
+    console.warn("Load posts:", error.message);
+    return;
+  }
+
+  const ids = [...new Set((posts || []).map((post) => post.user_id))];
+  let profiles = [];
+  if (ids.length) {
+    const result = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+      .select("id,full_name,username,avatar_url").in("id", ids);
+    if (!result.error) profiles = result.data || [];
+  }
+
+  containers.forEach((node) => {
+    node.innerHTML = "";
+    if (!posts?.length) {
+      node.textContent = "No posts yet. Be the first to share something!";
+      return;
+    }
+    posts.forEach((post) => {
+      const profile = profiles.find((item) => item.id === post.user_id);
+      renderPostCard(post, profile, node);
+    });
+  });
+}
+
+async function loadHomeFeed() {
+  if (!supabaseClient) return;
+  await loadSocialFeed();
+}
+
+async function togglePostLike(postId, reaction = "like") {
+  if (!requireLogin()) return;
+  const allowed = ["like", "love", "care", "haha", "wow", "sad", "angry"];
+  if (!allowed.includes(reaction)) return;
+
+  const { data: existing, error: readError } = await supabaseClient.from(ANISA_CONFIG.likesTable)
+    .select("id,reaction").eq("post_id", postId).eq("user_id", currentUser.id).maybeSingle();
+  if (readError) {
+    showStatus(readError.message, "error");
+    return;
+  }
+
+  let error;
+  if (existing?.reaction === reaction) {
+    ({ error } = await supabaseClient.from(ANISA_CONFIG.likesTable)
+      .delete().eq("post_id", postId).eq("user_id", currentUser.id));
+  } else {
+    ({ error } = await supabaseClient.from(ANISA_CONFIG.likesTable)
+      .upsert({ post_id: postId, user_id: currentUser.id, reaction }, { onConflict: "post_id,user_id" }));
+  }
+  if (error) showStatus(error.message, "error");
+  else showStatus("Reaction updated.", "success");
+}
+
+async function addPostComment(postId, content) {
+  if (!requireLogin()) return;
+  const text = content.trim();
+  if (!text) return;
+  const { error } = await supabaseClient.from(ANISA_CONFIG.commentsTable).insert({
+    post_id: postId,
+    user_id: currentUser.id,
+    content: text
+  });
+  if (error) showStatus(error.message, "error");
+}
+
+async function loadPostComments(postId, container) {
+  if (!supabaseClient || !container) return;
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.commentsTable)
+    .select("id,user_id,content,created_at")
+    .eq("post_id", postId)
+    .order("created_at", { ascending: true })
+    .limit(30);
+  if (error) {
+    console.warn("Comments:", error.message);
+    return;
+  }
+  container.innerHTML = "";
+  (data || []).forEach((comment) => {
+    const p = document.createElement("p");
+    p.textContent = comment.content;
+    container.appendChild(p);
+  });
+}
+
+async function sharePost(postId) {
+  const url = `${location.origin}${location.pathname}#post-${encodeURIComponent(postId)}`;
+  try {
+    if (navigator.share) await navigator.share({ title: "ANISA Social", url });
+    else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(url);
+      showStatus("Post link copied.", "success");
+    } else {
+      prompt("Copy this post link:", url);
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") showStatus("Could not share this post.", "error");
+  }
+}
+
+async function deletePost(postId) {
+  if (!requireLogin() || !confirm("Delete this post?")) return;
+  const { error } = await supabaseClient.from(ANISA_CONFIG.postsTable)
+    .delete().eq("id", postId).eq("user_id", currentUser.id);
+  if (error) showStatus(error.message, "error");
+  else {
+    showStatus("Post deleted.", "success");
+    loadSocialFeed();
   }
 }
 
 /* =========================
-   29. LANGUAGE SELECTOR
+   14. SOCIAL PROFILE / FOLLOWS
+========================= */
+
+async function openPublicProfile(userId) {
+  if (!supabaseClient) return;
+  const { data: profile, error } = await supabaseClient.from(ANISA_CONFIG.profilesTable)
+    .select("id,full_name,email,username,bio,avatar_url,cover_url")
+    .eq("id", userId).maybeSingle();
+  if (error || !profile) {
+    showStatus(error?.message || "Profile not found.", "error");
+    return;
+  }
+
+  const { data: posts } = await supabaseClient.from(ANISA_CONFIG.postsTable)
+    .select("id,user_id,caption,media_url,media_type,created_at")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(30);
+
+  const panel = document.createElement("div");
+  panel.className = "anisa-public-profile";
+  Object.assign(panel.style, {
+    position: "fixed", inset: "4%", zIndex: "10000", overflow: "auto",
+    background: "#fff", color: "#24183d", borderRadius: "16px", padding: "22px",
+    boxShadow: "0 12px 50px rgba(0,0,0,.3)"
+  });
+
+  const close = document.createElement("button");
+  close.textContent = "✕ Close";
+  close.addEventListener("click", () => panel.remove());
+  const cover = document.createElement("div");
+  Object.assign(cover.style, {
+    height: "140px", borderRadius: "12px", background: "#e9e2f7",
+    backgroundImage: profile.cover_url ? `url("${profile.cover_url}")` : "none",
+    backgroundSize: "cover", backgroundPosition: "center"
+  });
+  const title = document.createElement("h2");
+  title.textContent = profile.full_name || profile.username || "ANISA User";
+  const bio = document.createElement("p");
+  bio.textContent = profile.bio || "";
+  panel.append(close, cover, title, bio);
+
+  if (currentUser && currentUser.id !== userId) {
+    const followButton = document.createElement("button");
+    followButton.textContent = "Follow";
+    followButton.addEventListener("click", async () => {
+      await toggleFollow(userId);
+      followButton.textContent = "Following";
+    });
+    panel.appendChild(followButton);
+  }
+
+  const postsTitle = document.createElement("h3");
+  postsTitle.textContent = "Posts";
+  panel.appendChild(postsTitle);
+  (posts || []).forEach((post) => renderPostCard(post, profile, panel));
+  document.body.appendChild(panel);
+}
+
+async function toggleFollow(followingId) {
+  if (!requireLogin() || currentUser.id === followingId) return;
+  const { data: existing, error: readError } = await supabaseClient.from(ANISA_CONFIG.followsTable)
+    .select("id").eq("follower_id", currentUser.id).eq("following_id", followingId).maybeSingle();
+  if (readError) {
+    showStatus(readError.message, "error");
+    return;
+  }
+  if (existing) {
+    const { error } = await supabaseClient.from(ANISA_CONFIG.followsTable)
+      .delete().eq("id", existing.id).eq("follower_id", currentUser.id);
+    if (error) showStatus(error.message, "error");
+    else showStatus("Unfollowed.", "success");
+  } else {
+    const { error } = await supabaseClient.from(ANISA_CONFIG.followsTable)
+      .insert({ follower_id: currentUser.id, following_id: followingId });
+    if (error) showStatus(error.message, "error");
+    else showStatus("Now following.", "success");
+  }
+}
+
+/* =========================
+   15. ANISA SHORTS
+========================= */
+
+function ensureShortsUI() {
+  const page = $("page-shorts");
+  if (!page || $("shorts-feed")) return;
+
+  const feed = document.createElement("div");
+  feed.id = "shorts-feed";
+  feed.className = "anisa-shorts-feed";
+  const form = document.createElement("div");
+  form.className = "upload-card";
+  form.innerHTML = `
+    <h3>Upload a Short</h3>
+    <input id="short-caption" type="text" placeholder="Write a caption...">
+    <button id="short-upload-button" type="button">Upload Short</button>`;
+  const preview = $("short-preview");
+  if (preview) preview.insertAdjacentElement("afterend", form);
+  else page.appendChild(form);
+  page.appendChild(feed);
+
+  $("short-upload-button")?.addEventListener("click", async () => {
+    const file = ($("short-file") || $("short-video"))?.files?.[0];
+    await uploadShort(file, $("short-caption")?.value || "");
+  });
+}
+
+function getVideoDuration(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const duration = video.duration;
+      URL.revokeObjectURL(url);
+      resolve(duration);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read this video. Please choose another file."));
+    };
+    video.src = url;
+  });
+}
+
+function previewShort(file) {
+  const container = $("short-preview");
+  if (!container) return;
+  container.innerHTML = "";
+  if (shortPreviewUrl) URL.revokeObjectURL(shortPreviewUrl);
+  shortPreviewUrl = null;
+  if (!file) return;
+  if (!file.type.startsWith("video/")) {
+    showStatus("Please select a video file.", "error");
+    return;
+  }
+  shortPreviewUrl = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.src = shortPreviewUrl;
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = "metadata";
+  Object.assign(video.style, {
+    width: "100%", maxWidth: "500px", maxHeight: "650px",
+    display: "block", borderRadius: "12px", background: "#000"
+  });
+  video.addEventListener("loadedmetadata", () => {
+    if (video.duration > ANISA_CONFIG.maxShortDurationSeconds) {
+      showStatus("Short video must be 15 seconds or less.", "error");
+    }
+  }, { once: true });
+  container.appendChild(video);
+}
+
+async function uploadShort(file, caption = "") {
+  if (!requireLogin()) return;
+  if (!file || !file.type.startsWith("video/")) {
+    showStatus("Please select a video.", "error");
+    return;
+  }
+  if (file.size > ANISA_CONFIG.maxShortBytes) {
+    showStatus("Video must be 100 MB or smaller.", "error");
+    return;
+  }
+  try {
+    const duration = await getVideoDuration(file);
+    if (!Number.isFinite(duration) || duration <= 0) {
+      showStatus("This video has an invalid duration.", "error");
+      return;
+    }
+    if (duration > ANISA_CONFIG.maxShortDurationSeconds) {
+      showStatus("Short video must be 15 seconds or less.", "error");
+      return;
+    }
+  } catch (durationError) {
+    showStatus(durationError.message, "error");
+    return;
+  }
+
+  const button = $("short-upload-button");
+  setButtonBusy(button, true, "Uploading...");
+  try {
+    const extension = file.name.split(".").pop()?.toLowerCase() || "mp4";
+    const path = `${currentUser.id}/${makeId()}.${extension}`;
+    const { error: uploadError } = await supabaseClient.storage.from(ANISA_CONFIG.shortsBucket)
+      .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+    if (uploadError) throw uploadError;
+
+    const videoUrl = getPublicUrl(ANISA_CONFIG.shortsBucket, path);
+    const { error: insertError } = await supabaseClient.from(ANISA_CONFIG.shortsTable)
+      .insert({ user_id: currentUser.id, caption, video_url: videoUrl });
+    if (insertError) throw insertError;
+
+    const shortInput = $("short-file") || $("short-video");
+    if (shortInput) shortInput.value = "";
+    if ($("short-caption")) $("short-caption").value = "";
+    if ($("short-preview")) $("short-preview").innerHTML = "";
+    if (shortPreviewUrl) URL.revokeObjectURL(shortPreviewUrl);
+    shortPreviewUrl = null;
+    showStatus("Your Short was uploaded successfully.", "success");
+    await loadShorts();
+  } catch (error) {
+    console.error("Short upload:", error);
+    showStatus(error.message || "Short upload failed.", "error");
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+async function loadShorts() {
+  const container = $("shorts-feed");
+  if (!container || !supabaseClient) return;
+  container.innerHTML = "<p>Loading Shorts...</p>";
+
+  const { data, error } = await supabaseClient.from(ANISA_CONFIG.shortsTable)
+    .select("id,user_id,caption,video_url,created_at")
+    .order("created_at", { ascending: false }).limit(50);
+
+  if (error) {
+    container.textContent = `Could not load Shorts: ${error.message}`;
+    console.warn(error);
+    return;
+  }
+
+  container.innerHTML = "";
+  if (!data?.length) {
+    container.textContent = "No Shorts yet. Upload your first video!";
+    return;
+  }
+
+  for (const short of data) {
+    const card = document.createElement("article");
+    card.className = "upload-card anisa-short-card";
+    const video = document.createElement("video");
+    video.src = short.video_url;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    Object.assign(video.style, { width: "100%", maxHeight: "650px", background: "#000", borderRadius: "12px" });
+    const caption = document.createElement("p");
+    caption.textContent = short.caption || "";
+    card.append(video, caption);
+    if (currentUser?.id === short.user_id) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete Short";
+      remove.addEventListener("click", () => deleteShort(short.id));
+      card.appendChild(remove);
+    }
+    container.appendChild(card);
+  }
+}
+
+async function deleteShort(shortId) {
+  if (!requireLogin() || !confirm("Delete this Short?")) return;
+  const { error } = await supabaseClient.from(ANISA_CONFIG.shortsTable)
+    .delete().eq("id", shortId).eq("user_id", currentUser.id);
+  if (error) showStatus(error.message, "error");
+  else {
+    showStatus("Short deleted.", "success");
+    loadShorts();
+  }
+}
+
+/* =========================
+   16. LANGUAGE SELECTOR
 ========================= */
 
 function initializeLanguage() {
   const selector = $("language");
-
   if (!selector) return;
-
-  const savedLanguage =
-    localStorage.getItem(LANGUAGE_KEY) || "en";
-
-  selector.value = SUPPORTED_LANGUAGES[savedLanguage]
-    ? savedLanguage
-    : "en";
-
-  if (!SUPPORTED_LANGUAGES[selector.value]) {
-    selector.value = "en";
-  }
-
-  selector.addEventListener("change", (event) => {
-    const language = event.target.value;
-
-    if (!SUPPORTED_LANGUAGES[language]) {
-      selector.value = "en";
-      return;
-    }
-
-    localStorage.setItem(LANGUAGE_KEY, language);
-
-    if (recognition) {
-      recognition.lang =
-        SUPPORTED_LANGUAGES[language].voice;
-    }
-
-    showStatus(
-      `Language changed to ${SUPPORTED_LANGUAGES[language].name}`,
-      "success"
-    );
+  currentLanguage = selector.value || "om";
+  selector.addEventListener("change", () => {
+    currentLanguage = selector.value;
+    document.documentElement.lang = currentLanguage;
   });
 }
 
 /* =========================
-   30. INITIALIZE SUPABASE
+   17. SUPABASE INITIALIZATION
 ========================= */
 
 async function initializeSupabase() {
+  if (!window.supabase?.createClient) {
+    console.error("Supabase JS library not loaded.");
+    showStatus("Supabase library could not load.", "error");
+    return;
+  }
+
   try {
-    const response = await fetch("/api/config");
-
-    if (!response.ok) {
-      throw new Error("Supabase configuration not found.");
-    }
-
+    const response = await fetch(ANISA_CONFIG.configEndpoint, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Config endpoint returned ${response.status}`);
     const config = await response.json();
 
-    const supabaseUrl =
-      config.supabase_url || config.supabaseUrl;
+    const url = config.supabase_url || config.supabaseUrl || config.url;
+    const key = config.supabase_key || config.supabaseKey || config.anon_key || config.anonKey || config.key;
 
-    const supabaseKey =
-      config.supabase_key || config.supabaseKey;
+    if (!url || !key) throw new Error("Supabase URL or anon key is missing in /api/config.");
 
-    if (!supabaseUrl || !supabaseKey) {
-      throw new Error(
-        "Supabase URL or key is missing from configuration."
-      );
-    }
+    supabaseClient = window.supabase.createClient(url, key);
 
-    if (!window.supabase?.createClient) {
-      throw new Error(
-        "Supabase JavaScript library was not loaded."
-      );
-    }
-
-    supabaseClient = window.supabase.createClient(
-      supabaseUrl,
-      supabaseKey
-    );
-
-    const { data, error } =
-      await supabaseClient.auth.getSession();
-
+    const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;
-
     currentUser = data.session?.user || null;
 
-    updateAccountUI();
+    if (currentUser) await ensureProfile();
 
-    if (currentUser) {
-      await ensureMyProfile();
-
-      await loadConversations();
-
-      renderSocialPage();
-    }
-
-    supabaseClient.auth.onAuthStateChange(
-      (event, session) => {
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      // Defer Supabase calls to avoid doing async work inside the auth callback.
+      setTimeout(async () => {
         currentUser = session?.user || null;
-
-        updateAccountUI();
-
-        if (currentUser) {
-          closeAuth();
-
-          // Run database requests outside the auth callback.
-          setTimeout(async () => {
-            if (!currentUser) return;
-
-            try {
-              await ensureMyProfile();
-              await loadConversations();
-              renderSocialPage();
-            } catch (error) {
-              console.error("Auth background tasks:", error);
-            }
-          }, 0);
-
-        } else {
-          closeProfile();
-          closeAuth();
-
-          renderSocialPage();
+        if (currentUser) await ensureProfile();
+        else {
+          currentProfile = null;
+          renderAccount();
         }
-      }
-    );
+        loadFriendRequests();
+        loadFriends();
+        loadShorts();
+        loadSocialFeed();
+      }, 0);
+    });
 
-    console.log("ANISA AI Supabase initialized.");
-
+    console.info("ANISA AI connected to Supabase.");
   } catch (error) {
-    console.error("Supabase initialization error:", error);
-
-    showStatus(
-      `Supabase error: ${error.message}`,
-      "error"
-    );
+    console.error("Supabase initialization:", error);
+    showStatus(`Supabase setup error: ${error.message}`, "error");
   }
 }
 
 /* =========================
-   31. APP INITIALIZATION
+   18. EVENT LISTENERS
 ========================= */
 
-function initializeApp() {
-  loadLocalHistory();
+function initializeEventListeners() {
+  $("chat-form")?.addEventListener("submit", sendChatMessage);
+  $("new-chat")?.addEventListener("click", clearChat);
+  $("image-button")?.addEventListener("click", () => $("image-input")?.click());
+  $("image-input")?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    if (file) showImagePreview(file);
+  });
+  $("remove-image")?.addEventListener("click", removeSelectedImage);
+  $("voice-input")?.addEventListener("click", startVoiceInput);
+  $("toggle-history")?.addEventListener("click", () => $("history-panel")?.classList.toggle("collapsed"));
 
-  if (!currentConversationId) {
-    currentConversationId = makeId();
-  }
-
-  initializeLanguage();
-
-  updateAccountUI();
-
-  openPage("home");
-
-  initializeSupabase();
-
-  console.log("ANISA AI 4.0 is ready.");
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded",
-    initializeApp,
-    { once: true }
-  );
-} else {
-  initializeApp();
-}
-
-/* =========================================================
-   END OF ANISA AI 4.0 APP.JS
-   ========================================================= */
-
-/* =========================================================
-   ANISA AI 4.0 — SOCIAL PROFILE EXTENSION (INTEGRATED)
-   Profile, cover, bio, username, posts, follow and feed
-   ========================================================= */
-(function () {
-  "use strict";
-
-  const DEFAULT_AVATAR = "https://www.gravatar.com/avatar/?d=mp&s=200";
-  let viewingProfileId = null;
-
-  function msg(message, type = "info") {
-    if (typeof showStatus === "function") showStatus(message, type);
-  }
-
-  function requireUser() {
-    if (!supabaseClient || !currentUser) {
-      msg("Jalqaba account kee seeni.", "error");
-      return false;
-    }
-    return true;
-  }
-
-  function addStyles() {
-    if ($("anisa-social-styles")) return;
-    const style = document.createElement("style");
-    style.id = "anisa-social-styles";
-    style.textContent = `
-      .anisa-profile-panel{width:100%;margin-top:16px;text-align:left}
-      .anisa-cover{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#321078}
-      .anisa-profile-info{text-align:center;padding:12px 4px}
-      .anisa-profile-stats{display:flex;justify-content:space-around;gap:8px;padding:12px 4px;margin:12px 0;border-block:1px solid #eee}
-      .anisa-profile-stats strong{display:block;font-size:19px;color:#321078}
-      .anisa-profile-stats span,.anisa-muted,.anisa-post-date{font-size:12px;color:#777}
-      .anisa-social-btn{padding:10px 14px;border:0;border-radius:9px;background:#321078;color:#fff;cursor:pointer;margin:4px}
-      .anisa-social-btn.gold{background:#e9ad22;color:#241448}
-      .anisa-social-btn.danger{background:#b42318}
-      .anisa-social-input{box-sizing:border-box;width:100%;padding:11px;margin:7px 0 12px;border:1px solid #ddd;border-radius:9px;font:inherit}
-      .anisa-post-card,.anisa-post-composer{background:#fff;border:1px solid #eee;border-radius:13px;padding:15px;margin:14px 0;overflow:hidden}
-      .anisa-post-card img,.anisa-post-card video{display:block;width:100%;max-height:430px;object-fit:contain;background:#17121f;border-radius:10px;margin-top:10px}
-      .anisa-post-author{font-weight:700;color:#321078;cursor:pointer;background:none;border:0}
-      .anisa-profile-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-      @media(max-width:600px){.anisa-cover{height:115px}}
-    `;
-    document.head.appendChild(style);
-  }
-
-  async function getProfile(userId) {
-    const { data, error } = await supabaseClient.from("profiles").select("*").eq("id", userId).maybeSingle();
-    if (error) throw error;
-    return data;
-  }
-
-  async function ensureExtendedProfile() {
-    if (!supabaseClient || !currentUser) return null;
-    let profile = await getProfile(currentUser.id);
-    if (profile) return profile;
-    const fullName = currentUser.user_metadata?.full_name || currentUser.email?.split("@")[0] || "ANISA User";
-    const base = (currentUser.email || "anisauser").split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 18) || "anisauser";
-    const { data, error } = await supabaseClient.from("profiles").upsert({
-      id: currentUser.id, full_name: fullName, email: currentUser.email,
-      username: `${base}_${currentUser.id.slice(0,5)}`, bio: "", cover_url: null,
-      avatar_url: currentUser.user_metadata?.avatar_url || null,
-      updated_at: new Date().toISOString()
-    }).select().single();
-    if (error) throw error;
-    return data;
-  }
-
-  async function uploadMedia(bucket, file, prefix) {
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${currentUser.id}/${prefix}_${Date.now()}.${ext}`;
-    const { error } = await supabaseClient.storage.from(bucket).upload(path, file, {
-      upsert: false, contentType: file.type, cacheControl: "3600"
+  document.querySelectorAll(".suggestion").forEach((button) => {
+    button.addEventListener("click", () => {
+      if ($("message")) $("message").value = button.textContent.trim();
+      navigateTo("ai");
+      $("message")?.focus();
     });
-    if (error) throw error;
-    return supabaseClient.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-  }
+  });
 
-  async function loadStats(userId) {
-    const results = await Promise.all([
-      supabaseClient.from("posts").select("id", {count:"exact",head:true}).eq("user_id",userId),
-      supabaseClient.from("follows").select("id", {count:"exact",head:true}).eq("following_id",userId),
-      supabaseClient.from("follows").select("id", {count:"exact",head:true}).eq("follower_id",userId)
-    ]);
-    for (const r of results) if (r.error) throw r.error;
-    return {posts:results[0].count||0,followers:results[1].count||0,following:results[2].count||0};
-  }
+  $("auth-open")?.addEventListener("click", () => openAuthModal("login"));
+  $("auth-close")?.addEventListener("click", closeAuthModal);
+  $("auth-backdrop")?.addEventListener("click", closeAuthModal);
+  $("auth-form")?.addEventListener("submit", handleAuthSubmit);
+  $("auth-switch")?.addEventListener("click", () => {
+    authMode = authMode === "login" ? "register" : "login";
+    updateAuthModal();
+  });
 
-  function makeProfilePanel() {
-    addStyles();
-    const card = $("profile-details")?.querySelector(".profile-card");
-    if (!card || $("anisa-profile-panel")) return;
-    const panel = document.createElement("section");
-    panel.id = "anisa-profile-panel";
-    panel.className = "anisa-profile-panel";
-    panel.innerHTML = `
-      <img id="anisa-cover-preview" class="anisa-cover" alt="Cover photo">
-      <div class="anisa-profile-info">
-        <strong id="anisa-username-display"></strong>
-        <p id="anisa-bio-display" class="anisa-muted"></p>
-        <div class="anisa-profile-actions">
-          <button class="anisa-social-btn gold" id="anisa-edit-profile" type="button">Edit Profile</button>
-          <button class="anisa-social-btn" id="anisa-change-cover" type="button">Change Cover</button>
-        </div>
-      </div>
-      <div class="anisa-profile-stats">
-        <div><strong id="anisa-post-count">0</strong><span>Posts</span></div>
-        <div><strong id="anisa-follower-count">0</strong><span>Followers</span></div>
-        <div><strong id="anisa-following-count">0</strong><span>Following</span></div>
-      </div>
-      <input id="anisa-cover-file" type="file" accept="image/*" hidden>
-      <div id="anisa-edit-area" hidden>
-        <label>Username</label><input id="anisa-edit-username" class="anisa-social-input" maxlength="25">
-        <label>Full name</label><input id="anisa-edit-name" class="anisa-social-input" maxlength="60">
-        <label>Bio</label><textarea id="anisa-edit-bio" class="anisa-social-input" rows="3" maxlength="250"></textarea>
-        <button id="anisa-save-profile" class="anisa-social-btn" type="button">Save Profile</button>
-      </div>
-      <div id="anisa-my-posts"></div>`;
-    const logout = $("auth-logout");
-    card.insertBefore(panel, logout || null);
+  $("profile-open")?.addEventListener("click", openProfileModal);
+  $("profile-open-top")?.addEventListener("click", openProfileModal);
+  $("profile-close")?.addEventListener("click", closeProfileModal);
+  $("profile-details")?.addEventListener("click", (event) => {
+    if (event.target === $("profile-details")) closeProfileModal();
+  });
+  $("auth-logout")?.addEventListener("click", logout);
 
-    $("anisa-edit-profile").addEventListener("click",()=>{$("anisa-edit-area").hidden=!$("anisa-edit-area").hidden;});
-    $("anisa-change-cover").addEventListener("click",()=>$("anisa-cover-file").click());
-    $("anisa-cover-file").addEventListener("change",async e=>{
-      const file=e.target.files?.[0]; if(!file)return;
-      if(!file.type.startsWith("image/")||file.size>5*1024*1024){msg("Suuraan 5MB gadi ta'uu qaba.","error");e.target.value="";return;}
-      try{msg("Cover photo olchaa jira...");const url=await uploadMedia("avatars",file,"cover");await updateProfile({cover_url:url});await renderMyProfile();msg("Cover photo jijjiirameera.","success");}
-      catch(err){msg(err.message,"error");} e.target.value="";
-    });
-    $("anisa-save-profile").addEventListener("click",async()=>{
-      const username=$("anisa-edit-username").value.trim().toLowerCase();
-      const full_name=$("anisa-edit-name").value.trim();const bio=$("anisa-edit-bio").value.trim();
-      if(!/^[a-z0-9_]{3,25}$/.test(username)){msg("Username qubee xiqqaa, lakkoofsa ykn _ qofa qabaachuu qaba (3–25).","error");return;}
-      if(!full_name){msg("Maqaa kee galchi.","error");return;}
-      try{await updateProfile({username,full_name,bio});$("anisa-edit-area").hidden=true;await renderMyProfile();msg("Profile kee haaromfameera.","success");}
-      catch(err){msg(err.code==="23505"?"Username kun nama biraatiin fudhatameera.":err.message,"error");}
+  $("friend-search")?.addEventListener("input", debounce(searchFriends, 350));
+
+  const shortInput = $("short-file") || $("short-video");
+  if (shortInput) {
+    shortInput.accept = "video/*";
+    shortInput.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      previewShort(file);
     });
   }
 
-  async function updateProfile(fields) {
-    const {data,error}=await supabaseClient.from("profiles").update({...fields,updated_at:new Date().toISOString()}).eq("id",currentUser.id).select().single();
-    if(error)throw error;return data;
-  }
-
-  async function renderPosts(userId, container, own=false) {
-    if(!container)return;
-    container.innerHTML="<p>Posts fe'aa jira...</p>";
-    const {data:posts,error}=await supabaseClient.from("posts").select("*").eq("user_id",userId).order("created_at",{ascending:false}).limit(50);
-    if(error){container.textContent=error.message;return;}
-    container.innerHTML="<h3>Posts</h3>";
-    if(!posts?.length){container.innerHTML+="<p class='anisa-muted'>Post hin jiru.</p>";return;}
-    for(const post of posts){
-      const article=document.createElement("article");article.className="anisa-post-card";
-      const caption=document.createElement("p");caption.textContent=post.caption||"";article.appendChild(caption);
-      if(post.media_url){const media=document.createElement(post.media_type==="video"?"video":"img");media.src=post.media_url;if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;}else{media.alt="Post image";media.loading="lazy";}article.appendChild(media);}
-      const date=document.createElement("p");date.className="anisa-post-date";date.textContent=post.created_at?new Date(post.created_at).toLocaleString():"";article.appendChild(date);
-      if(own&&currentUser?.id===userId){const del=document.createElement("button");del.className="anisa-social-btn danger";del.textContent="Delete Post";del.addEventListener("click",async()=>{if(!confirm("Post kana haquu barbaaddaa?"))return;const {error}=await supabaseClient.from("posts").delete().eq("id",post.id).eq("user_id",currentUser.id);if(error)msg(error.message,"error");else{await renderMyProfile();await renderSocialFeed();msg("Post haqameera.","success");}});article.appendChild(del);}
-      container.appendChild(article);
-    }
-  }
-
-  async function renderMyProfile() {
-    if(!currentUser)return;
-    const profile=await getProfile(currentUser.id);if(!profile)return;
-    const cover=$("anisa-cover-preview");if(cover)cover.src=profile.cover_url||"https://placehold.co/900x300/321078/ffffff?text=ANISA+AI";
-    if($("anisa-username-display"))$("anisa-username-display").textContent=`@${profile.username||"anisauser"}`;
-    if($("anisa-bio-display"))$("anisa-bio-display").textContent=profile.bio||"Bio hin galme.";
-    if($("anisa-edit-username")){$("anisa-edit-username").value=profile.username||"";$("anisa-edit-name").value=profile.full_name||"";$("anisa-edit-bio").value=profile.bio||"";}
-    if($("profile-name"))$("profile-name").textContent=profile.full_name||"ANISA User";
-    if($("profile-email"))$("profile-email").textContent=profile.email||"";
-    if($("profile-avatar"))$("profile-avatar").src=profile.avatar_url||DEFAULT_AVATAR;
-    const stats=await loadStats(currentUser.id);
-    $("anisa-post-count").textContent=stats.posts;$("anisa-follower-count").textContent=stats.followers;$("anisa-following-count").textContent=stats.following;
-    await renderPosts(currentUser.id,$("anisa-my-posts"),true);
-  }
-
-  async function followUser(userId) {
-    if(!requireUser()||userId===currentUser.id)return;
-    const {error}=await supabaseClient.from("follows").insert({follower_id:currentUser.id,following_id:userId});
-    if(error&&error.code!=="23505")throw error;
-  }
-  async function unfollowUser(userId) {
-    const {error}=await supabaseClient.from("follows").delete().eq("follower_id",currentUser.id).eq("following_id",userId);
-    if(error)throw error;
-  }
-async function createSocialPost(caption, file) {
-  if (!requireUser()) return false;
-
-  if (!caption && !file) {
-    msg("Barreeffama ykn viidiyoo filadhu.", "error");
-    return false;
-  }
-
-  try {
-    let media_url = null;
-    let media_type = null;
-
-    if (file) {
-      const isImage = file.type.startsWith("image/");
-      const isVideo = file.type.startsWith("video/");
-
-      if (!isImage && !isVideo) {
-        throw new Error("Suuraa ykn viidiyoo qofa filadhu.");
-      }
-
-      if (file.size > 50 * 1024 * 1024) {
-        throw new Error("Faayilli 50MB ol ta'uu hin qabu.");
-      }
-
-      if (isVideo) {
-        const videoURL = URL.createObjectURL(file);
-        const video = document.createElement("video");
-
-        try {
-          video.preload = "metadata";
-          video.src = videoURL;
-
-          await new Promise((resolve, reject) => {
-            video.onloadedmetadata = resolve;
-            video.onerror = () => reject(
-              new Error("Video dubbisuu hin dandeenye.")
-            );
-          });
-
-          if (!Number.isFinite(video.duration) ||
-              video.duration <= 0) {
-            throw new Error("Dheerina video mirkaneessuu hin dandeenye.");
-          }
-
-          if (video.duration > 30) {
-            throw new Error("Video sekondii 30 caaluu hin qabu.");
-          }
-        } finally {
-          URL.revokeObjectURL(videoURL);
-        }
-      }
-
-      media_url = await uploadMedia("posts", file, "post");
-      media_type = isVideo ? "video" : "image";
-    }
-
-    const { error } = await supabaseClient
-      .from("posts")
-      .insert({
-        user_id: currentUser.id,
-        caption: caption,
-        media_url: media_url,
-        media_type: media_type
+  // Optional profile picture controls can be added to the profile modal without changing this file.
+  $("profile-avatar")?.addEventListener("click", () => {
+    if (!requireLogin()) return;
+    let input = $("avatar-upload-input");
+    if (!input) {
+      input = document.createElement("input");
+      input.id = "avatar-upload-input";
+      input.type = "file";
+      input.accept = "image/*";
+      input.hidden = true;
+      document.body.appendChild(input);
+      input.addEventListener("change", (event) => {
+        const file = event.target.files?.[0];
+        if (file) uploadProfilePicture(file);
+        input.value = "";
       });
-
-    if (error) throw error;
-
-    msg("Post kee maxxanfameera!", "success");
-
-    await renderSocialFeed();
-    await renderMyProfile();
-
-    return true;
-
-  } catch (err) {
-    console.error("Create post error:", err);
-    msg(err.message || "Post maxxansuu hin dandeenye.", "error");
-    return false;
-  }
-}
-  
-  async function renderSocialFeed() {
-    const page=$("page-social");if(!page)return;
-    let area=$("anisa-social-post-area");if(!area){area=document.createElement("div");area.id="anisa-social-post-area";const heading=page.querySelector(".section-heading");if(heading)heading.insertAdjacentElement("afterend",area);else page.appendChild(area);}
-    area.innerHTML="";
-    if(!currentUser){area.textContent="Posts ilaaluuf account seeni.";return;}
-    const composer=document.createElement("div");composer.className="anisa-post-composer";
-    composer.innerHTML=`<h2>Create a Post</h2><textarea id="anisa-post-text" class="anisa-social-input" rows="3" placeholder="Maaltu haaraa?"></textarea><input id="anisa-post-file" class="anisa-social-input" type="file" accept="image/*,video/*"><button id="anisa-publish-post" class="anisa-social-btn" type="button">Publish Post</button>`;
-    area.appendChild(composer);
-    $("anisa-publish-post").addEventListener("click",async()=>{const btn=$("anisa-publish-post");btn.disabled=true;await createSocialPost($("anisa-post-text").value.trim(),$("anisa-post-file").files?.[0]||null);btn.disabled=false;$("anisa-post-text").value="";$("anisa-post-file").value="";});
-    const feed=document.createElement("div");feed.id="anisa-social-feed";area.appendChild(feed);feed.innerHTML="<h2>Recent Posts</h2><p>Fe'aa jira...</p>";
-    const {data:posts,error}=await supabaseClient.from("posts").select("*").order("created_at",{ascending:false}).limit(30);
-    if(error){feed.textContent=error.message;return;}feed.innerHTML="<h2>Recent Posts</h2>";
-    if(!posts?.length){feed.innerHTML+="<p class='anisa-muted'>Post haaraan hin jiru.</p>";return;}
-    for(const post of posts){
-      const {data:profile}=await supabaseClient.from("profiles").select("full_name,username").eq("id",post.user_id).maybeSingle();
-      const card=document.createElement("article");card.className="anisa-post-card";
-      const author=document.createElement("button");author.type="button";author.className="anisa-post-author";author.textContent=`${profile?.full_name||"ANISA User"} @${profile?.username||""}`;author.addEventListener("click",()=>openPublicProfile(post.user_id));card.appendChild(author);
-      const caption=document.createElement("p");caption.textContent=post.caption||"";card.appendChild(caption);
-      if(post.media_url){const media=document.createElement(post.media_type==="video"?"video":"img");media.src=post.media_url;if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;}else{media.alt="Social post";media.loading="lazy";}card.appendChild(media);}
-      const date=document.createElement("p");date.className="anisa-post-date";date.textContent=post.created_at?new Date(post.created_at).toLocaleString():"";card.appendChild(date);
-      if(post.user_id===currentUser.id){const del=document.createElement("button");del.className="anisa-social-btn danger";del.textContent="Delete";del.addEventListener("click",async()=>{if(!confirm("Post kana haquu barbaaddaa?"))return;const {error}=await supabaseClient.from("posts").delete().eq("id",post.id).eq("user_id",currentUser.id);if(error)msg(error.message,"error");else{await renderSocialFeed();msg("Post haqameera.","success");}});card.appendChild(del);}
-      feed.appendChild(card);
     }
+    input.click();
+  });
+}
+
+function debounce(callback, delay) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => callback(...args), delay);
+  };
+}
+
+/* =========================
+   19. APP INITIALIZATION
+========================= */
+
+async function initializeApp() {
+  initializeNavigation();
+  initializeLanguage();
+  initializeEventListeners();
+  loadLocalConversationHistory();
+  ensureSocialContainers();
+  ensureShortsUI();
+
+  await initializeSupabase();
+
+  if (currentUser) {
+    await ensureProfile();
   }
+  loadFriendRequests();
+  loadFriends();
+  loadSocialFeed();
+  loadShorts();
 
-  async function openPublicProfile(userId) {
-    if(!supabaseClient||!userId)return;
-    try{
-      const profile=await getProfile(userId);if(!profile)throw new Error("Profile hin argamne.");
-      viewingProfileId=userId;
-      const modal=$("profile-details"),card=modal?.querySelector(".profile-card");if(!modal||!card)return;
-      makeProfilePanel();const panel=$("anisa-profile-panel");
-      panel.innerHTML=`<img id="anisa-public-cover" class="anisa-cover" alt="Cover photo"><div class="anisa-profile-info"><h2 id="anisa-public-name"></h2><p id="anisa-public-username" class="anisa-muted"></p><p id="anisa-public-bio"></p><div id="anisa-public-actions" class="anisa-profile-actions"></div></div><div class="anisa-profile-stats"><div><strong id="anisa-public-posts">0</strong><span>Posts</span></div><div><strong id="anisa-public-followers">0</strong><span>Followers</span></div><div><strong id="anisa-public-following">0</strong><span>Following</span></div></div><div id="anisa-public-post-list"></div>`;
-      modal.hidden=false;modal.setAttribute("aria-hidden","false");
-      if($("profile-name"))$("profile-name").textContent=profile.full_name||"ANISA User";
-      if($("profile-email"))$("profile-email").textContent="";
-      if($("profile-avatar"))$("profile-avatar").src=profile.avatar_url||DEFAULT_AVATAR;
-      $("anisa-public-cover").src=profile.cover_url||"https://placehold.co/900x300/321078/ffffff?text=ANISA+AI";
-      $("anisa-public-name").textContent=profile.full_name||"ANISA User";
-      $("anisa-public-username").textContent=`@${profile.username||"anisauser"}`;
-      $("anisa-public-bio").textContent=profile.bio||"";
-      const stats=await loadStats(userId);$("anisa-public-posts").textContent=stats.posts;$("anisa-public-followers").textContent=stats.followers;$("anisa-public-following").textContent=stats.following;
-      if(currentUser&&currentUser.id!==userId){
-        const {data:existing,error}=await supabaseClient.from("follows").select("id").eq("follower_id",currentUser.id).eq("following_id",userId).maybeSingle();if(error)throw error;
-        const btn=document.createElement("button");btn.className="anisa-social-btn";btn.textContent=existing?"Following":"Follow";
-        btn.addEventListener("click",async()=>{try{if(existing){await unfollowUser(userId);}else{await followUser(userId);}await openPublicProfile(userId);}catch(err){msg(err.message,"error");}});$("anisa-public-actions").appendChild(btn);
-      }
-      await renderPosts(userId,$("anisa-public-post-list"),userId===currentUser?.id);
-    }catch(err){msg(err.message,"error");}
-  }
+  // Keep the app usable if the optional database services are not configured.
+  console.info("ANISA AI 4.1 initialized.");
+}
 
-  const originalOpenProfile=typeof openProfile==="function"?openProfile:null;
-  if(originalOpenProfile){
-    openProfile=async function(){
-      if(viewingProfileId){$("anisa-profile-panel")?.remove();viewingProfileId=null;}
-      originalOpenProfile();if(!currentUser)return;
-      try{await ensureExtendedProfile();makeProfilePanel();await renderMyProfile();}
-      catch(err){msg(err.message,"error");}
-    };
-  }
+document.addEventListener("DOMContentLoaded", initializeApp);
 
-  const originalRenderSocialPage=typeof renderSocialPage==="function"?renderSocialPage:null;
-  if(originalRenderSocialPage){
-    renderSocialPage=function(){originalRenderSocialPage();if(currentUser)renderSocialFeed();else $("anisa-social-post-area")?.remove();};
-  }
-
-  if(typeof ensureMyProfile==="function"){
-    const originalEnsureMyProfile=ensureMyProfile;
-    ensureMyProfile=async function(){await originalEnsureMyProfile();try{await ensureExtendedProfile();}catch(err){console.warn("ANISA extended profile:",err.message);}};
-  }
-
-  if(typeof uploadProfilePicture==="function"){
-    const originalUploadProfilePicture=uploadProfilePicture;
-    uploadProfilePicture=async function(file){await originalUploadProfilePicture(file);try{await renderMyProfile();}catch(err){console.warn(err);}};
-  }
-
-  document.addEventListener("DOMContentLoaded",addStyles,{once:true});
-  console.log("ANISA AI social profile extension loaded.");
-})();
-
+/* Expose selected functions for inline HTML integrations / debugging. */
+window.ANISA = {
+  navigateTo,
+  openAuthModal,
+  openProfileModal,
+  uploadProfilePicture,
+  removeProfilePicture,
+  sendChatMessage,
+  searchFriends,
+  sendFriendRequest,
+  loadFriendRequests,
+  loadFriends,
+  createPost,
+  loadSocialFeed,
+  togglePostLike,
+  addPostComment,
+  sharePost,
+  uploadShort,
+  loadShorts,
+  toggleFollow
+};
