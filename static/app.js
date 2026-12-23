@@ -1,183 +1,270 @@
 /* =========================================================
-   ANISA AI — SOCIAL STYLE UPDATE
-   Load this file AFTER app.js in index.html.
-   Adds Facebook/TikTok-inspired styling, reaction totals,
-   and a Hide Feed / Show Feed control.
+   ANISA AI — Chat + Supabase Register / Login / Logout
    ========================================================= */
-(() => {
-  "use strict";
 
-  const style = document.createElement("style");
-  style.id = "anisa-social-style-update";
-  style.textContent = `
-    .anisa-feed-section { max-width: 820px; margin: 18px auto; padding: 0 12px; }
-    .anisa-post, .anisa-short-card {
-      background: var(--card-bg, #fff); color: var(--text-color, #211b2d);
-      border: 1px solid rgba(120,100,150,.16); border-radius: 18px;
-      padding: 16px; margin: 16px 0; box-shadow: 0 8px 28px rgba(25,15,50,.07);
-      overflow: hidden;
-    }
-    .anisa-post .social-user { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .anisa-post video, .anisa-post img {
-      display:block; width:100%; max-height:620px; object-fit:contain;
-      border-radius:14px; background:#090909; margin-top:10px;
-    }
-    .anisa-post .post-actions { gap:7px !important; }
-    .anisa-post .post-actions button {
-      border:1px solid rgba(120,100,150,.2); background:#f7f5fb; color:#302447;
-      border-radius:999px; padding:9px 12px; font-weight:600; cursor:pointer;
-      transition:transform .15s, background .15s;
-    }
-    .anisa-post .post-actions button:hover { background:#ebe5f8; transform:translateY(-1px); }
-    .anisa-reaction-counts {
-      display:flex; flex-wrap:wrap; align-items:center; gap:8px;
-      padding:10px 2px 4px; color:#514666; font-size:13px;
-    }
-    .anisa-reaction-counts span {
-      background:#f2eff8; border-radius:999px; padding:5px 9px;
-      white-space:nowrap;
-    }
-    .anisa-feed-toolbar {
-      display:flex; align-items:center; justify-content:space-between; gap:12px;
-      margin:12px 0; padding:12px 14px; border-radius:14px;
-      background:linear-gradient(135deg,#24144c,#493078); color:#fff;
-    }
-    .anisa-feed-toolbar button {
-      border:0; border-radius:999px; padding:9px 15px; cursor:pointer;
-      background:#fff; color:#35205e; font-weight:700;
-    }
-    .anisa-feed-hidden { display:none !important; }
-    .anisa-short-card { max-width:520px; margin:18px auto; background:#101010; color:#fff; border:0; }
-    .anisa-short-card video {
-      display:block; width:100%; max-height:78vh; aspect-ratio:9/16;
-      object-fit:cover; background:#000; border-radius:14px;
-    }
-    .anisa-short-card p { color:#fff; }
-    @media(max-width:600px) {
-      .anisa-feed-section { padding:0 8px; }
-      .anisa-post { border-radius:14px; padding:12px; }
-      .anisa-post .post-actions button { padding:8px 10px; font-size:12px; }
-    }
-  `;
-  document.head.appendChild(style);
+const pages = [...document.querySelectorAll(".page")];
+const navItems = [...document.querySelectorAll("[data-page]")];
+const pageName = document.getElementById("page-name");
+const sidebar = document.getElementById("sidebar");
+const names = {home:"Home",ai:"ANISA AI",shorts:"ANISA Shorts",tv:"ANISA TV",social:"ANISA Social",learn:"ANISA Learn",market:"ANISA Market",wallet:"ANISA Wallet",games:"ANISA Games"};
 
-  let reactionClient = null;
-  let reactionClientPromise = null;
+function showPage(name) {
+  if (!names[name]) name = "home";
+  pages.forEach(page => page.classList.toggle("active", page.id === "page-" + name));
+  document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.page === name));
+  if (pageName) pageName.textContent = names[name];
+  if (sidebar) sidebar.classList.remove("open");
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+navItems.forEach(button => button.addEventListener("click", () => showPage(button.dataset.page)));
+document.querySelectorAll("[data-page]").forEach(button => {
+  if (!navItems.includes(button)) button.addEventListener("click", () => showPage(button.dataset.page));
+});
+document.getElementById("mobile-menu")?.addEventListener("click", () => sidebar?.classList.toggle("open"));
 
-  async function getReactionClient() {
-    if (reactionClient) return reactionClient;
-    if (reactionClientPromise) return reactionClientPromise;
-    reactionClientPromise = (async () => {
-      if (!window.supabase?.createClient) return null;
-      const response = await fetch("/api/config", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load ANISA configuration.");
-      const cfg = await response.json();
-      const url = cfg.supabase_url || cfg.supabaseUrl || cfg.url;
-      const key = cfg.supabase_key || cfg.supabaseKey || cfg.anon_key || cfg.anonKey || cfg.key;
-      if (!url || !key) return null;
-      reactionClient = window.supabase.createClient(url, key);
-      return reactionClient;
-    })().catch((err) => {
-      console.warn("ANISA reaction totals unavailable:", err);
-      reactionClientPromise = null;
-      return null;
+/* ---------- ANISA AI CHAT ---------- */
+const form = document.getElementById("chat-form");
+const input = document.getElementById("message");
+const chat = document.getElementById("chat");
+const send = document.getElementById("send");
+const intro = document.getElementById("intro");
+const language = document.getElementById("language");
+const history = [];
+
+function addMessage(role, content) {
+  if (!chat) return;
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = content;
+  chat.appendChild(div);
+  div.scrollIntoView({behavior:"smooth", block:"end"});
+}
+document.querySelectorAll(".suggestion").forEach(button => button.addEventListener("click", () => {
+  if (input) { input.value = button.textContent; input.focus(); }
+}));
+
+form?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = input?.value.trim();
+  if (!message) return;
+  if (intro) intro.style.display = "none";
+  addMessage("user", message);
+  history.push({role:"user", content:message});
+  input.value = "";
+  if (send) { send.disabled = true; send.textContent = "..."; }
+  try {
+    const response = await fetch("/api/chat", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message, language:language?.value || "auto", history:history.slice(0,-1)})
     });
-    return reactionClientPromise;
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Tajaajilli yeroo ammaa hin hojjenne.");
+    addMessage("ai", data.answer);
+    history.push({role:"assistant", content:data.answer});
+  } catch(error) {
+    addMessage("ai", "Dhiifama: " + error.message);
+    history.pop();
+  } finally {
+    if (send) { send.disabled = false; send.textContent = "Ergi ↑"; }
+    input?.focus();
   }
+});
 
-  const reactionLabels = [
-    ["like", "👍"], ["love", "❤️"], ["haha", "😂"], ["wow", "😮"],
-    ["sad", "😢"], ["angry", "😡"], ["care", "🤗"]
-  ];
+/* ---------- VIDEO LOCAL PREVIEW (upload will be next stage) ---------- */
+const videoInput = document.getElementById("short-file");
+const preview = document.getElementById("short-preview");
+const objectUrls = [];
+videoInput?.addEventListener("change", () => {
+  if (!preview) return;
+  preview.innerHTML = "";
+  [...videoInput.files].slice(0,4).forEach(file => {
+    if (!file.type.startsWith("video/")) return;
+    const url = URL.createObjectURL(file);
+    objectUrls.push(url);
+    const video = document.createElement("video");
+    video.controls = true;
+    video.playsInline = true;
+    video.src = url;
+    video.setAttribute("aria-label", "Local video preview");
+    preview.appendChild(video);
+  });
+});
+window.addEventListener("beforeunload", () => objectUrls.forEach(URL.revokeObjectURL));
 
-  async function addReactionTotals(card) {
-    if (!card || card.dataset.reactionTotalsLoaded === "yes") return;
-    const postId = card.dataset.postId;
-    if (!postId) return;
-    card.dataset.reactionTotalsLoaded = "yes";
+/* ---------- SUPABASE AUTH ---------- */
+let supabaseClient = null;
+let authReady = false;
 
-    const client = await getReactionClient();
-    if (!client) return;
-    const { data, error } = await client.from("post_likes")
-      .select("reaction").eq("post_id", postId);
-    if (error) {
-      console.warn("Could not load reaction totals:", error.message);
-      card.dataset.reactionTotalsLoaded = "no";
+function loadSupabaseLibrary() {
+  return new Promise((resolve, reject) => {
+    if (window.supabase?.createClient) return resolve();
+    const existing = document.querySelector('script[data-supabase-js="yes"]');
+    if (existing) {
+      existing.addEventListener("load", resolve, {once:true});
+      existing.addEventListener("error", reject, {once:true});
       return;
     }
-
-    const counts = Object.fromEntries(reactionLabels.map(([key]) => [key, 0]));
-    (data || []).forEach((row) => {
-      if (Object.prototype.hasOwnProperty.call(counts, row.reaction)) counts[row.reaction]++;
-    });
-
-    let bar = card.querySelector(".anisa-reaction-counts");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.className = "anisa-reaction-counts";
-      const actions = card.querySelector(".post-actions");
-      if (actions) actions.insertAdjacentElement("afterend", bar);
-      else card.appendChild(bar);
-    }
-    bar.innerHTML = "";
-    reactionLabels.forEach(([key, emoji]) => {
-      const item = document.createElement("span");
-      item.textContent = `${emoji} ${counts[key]}`;
-      item.title = `${key}: ${counts[key]}`;
-      bar.appendChild(item);
-    });
-  }
-
-  function addFeedToggle(section, postsContainer, storageKey) {
-    if (!section || !postsContainer || section.querySelector(`[data-anisa-toggle="${storageKey}"]`)) return;
-    const toolbar = document.createElement("div");
-    toolbar.className = "anisa-feed-toolbar";
-    toolbar.dataset.anisaToggle = storageKey;
-
-    const label = document.createElement("strong");
-    label.textContent = "ANISA Feed";
-    const button = document.createElement("button");
-    button.type = "button";
-
-    const savedHidden = localStorage.getItem(storageKey) === "hidden";
-    postsContainer.classList.toggle("anisa-feed-hidden", savedHidden);
-    button.textContent = savedHidden ? "Show Feed 👁️" : "Hide Feed 🙈";
-    button.addEventListener("click", () => {
-      const hide = !postsContainer.classList.contains("anisa-feed-hidden");
-      postsContainer.classList.toggle("anisa-feed-hidden", hide);
-      localStorage.setItem(storageKey, hide ? "hidden" : "visible");
-      button.textContent = hide ? "Show Feed 👁️" : "Hide Feed 🙈";
-    });
-
-    toolbar.append(label, button);
-    postsContainer.insertAdjacentElement("beforebegin", toolbar);
-  }
-
-  function enhanceExistingFeeds() {
-    const socialSection = document.getElementById("social-feed");
-    const socialPosts = document.getElementById("social-posts");
-    if (socialSection && socialPosts) addFeedToggle(socialSection, socialPosts, "anisa_social_feed_hidden");
-
-    const homeSection = document.getElementById("home-feed");
-    const homePosts = document.getElementById("home-posts");
-    if (homeSection && homePosts) addFeedToggle(homeSection, homePosts, "anisa_home_feed_hidden");
-
-    document.querySelectorAll(".anisa-post[data-post-id]").forEach(addReactionTotals);
-    document.querySelectorAll(".anisa-short-card video").forEach((video) => {
-      video.playsInline = true;
-      video.preload = "metadata";
-    });
-  }
-
-  const observer = new MutationObserver(() => enhanceExistingFeeds());
-  document.addEventListener("DOMContentLoaded", () => {
-    enhanceExistingFeeds();
-    observer.observe(document.body, { childList: true, subtree: true });
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    script.dataset.supabaseJs = "yes";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Supabase JavaScript library hin buufamne. Internetii ilaali."));
+    document.head.appendChild(script);
   });
+}
 
-  // Also run if this add-on is loaded after the page has already initialized.
-  if (document.readyState !== "loading") {
-    enhanceExistingFeeds();
-    observer.observe(document.body, { childList: true, subtree: true });
+function addAuthStyles() {
+  if (document.getElementById("anisa-auth-styles")) return;
+  const style = document.createElement("style");
+  style.id = "anisa-auth-styles";
+  style.textContent = `
+    .anisa-auth-box{margin:22px 0;padding:22px;border:1px solid #e5def7;border-radius:18px;background:#fff;box-shadow:0 10px 30px #24105f0d}
+    .anisa-auth-box h2{margin:0 0 8px;color:#26105f}.anisa-auth-box p{color:#706b7e}
+    .anisa-auth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:15px}
+    .anisa-auth-box input{box-sizing:border-box;width:100%;padding:12px 14px;border:1px solid #dcd6e9;border-radius:10px;margin:5px 0 10px;font:inherit}
+    .anisa-auth-box button{border:0;border-radius:10px;padding:11px 16px;margin:5px 7px 5px 0;cursor:pointer;font-weight:700}
+    .anisa-auth-primary{background:#5c35bd;color:white}.anisa-auth-secondary{background:#eee9f8;color:#32166d}
+    .anisa-auth-status{padding:10px 12px;border-radius:9px;background:#f4f0fb;margin-top:12px;overflow-wrap:anywhere}
+    .anisa-auth-user{font-weight:700;color:#26105f}
+  `;
+  document.head.appendChild(style);
+}
+
+function buildAuthPanel() {
+  const social = document.getElementById("page-social");
+  if (!social || document.getElementById("anisa-auth-box")) return;
+  const box = document.createElement("div");
+  box.className = "anisa-auth-box";
+  box.id = "anisa-auth-box";
+  box.innerHTML = `
+    <h2>ANISA Account</h2>
+    <p>Account haaraa uumi yookaan seeni.</p>
+    <div id="anisa-auth-current" class="anisa-auth-status">Supabase waliin wal qunnamaa jira...</div>
+    <div class="anisa-auth-grid">
+      <div>
+        <h3>Account Uumi</h3>
+        <input id="anisa-signup-name" type="text" maxlength="80" placeholder="Maqaa kee" autocomplete="name">
+        <input id="anisa-signup-email" type="email" placeholder="Email" autocomplete="email">
+        <input id="anisa-signup-password" type="password" minlength="6" placeholder="Password (yoo xiqqaate 6)" autocomplete="new-password">
+        <button class="anisa-auth-primary" id="anisa-signup-btn" type="button">Register</button>
+      </div>
+      <div>
+        <h3>Login</h3>
+        <input id="anisa-login-email" type="email" placeholder="Email" autocomplete="email">
+        <input id="anisa-login-password" type="password" placeholder="Password" autocomplete="current-password">
+        <button class="anisa-auth-primary" id="anisa-login-btn" type="button">Login</button>
+        <button class="anisa-auth-secondary" id="anisa-logout-btn" type="button" hidden>Logout</button>
+      </div>
+    </div>
+    <div id="anisa-auth-message" class="anisa-auth-status" role="status">Email fi password kee of eeggadhu; asitti nama biraatti hin qoodin.</div>
+  `;
+  const heading = social.querySelector(".page-title");
+  if (heading) heading.insertAdjacentElement("afterend", box);
+  else social.prepend(box);
+}
+
+function authMessage(message, isError=false) {
+  const target = document.getElementById("anisa-auth-message");
+  if (target) {
+    target.textContent = message;
+    target.style.background = isError ? "#fff0f0" : "#f1f8f1";
+    target.style.color = isError ? "#9b1c1c" : "#245b2b";
   }
-})();
+}
+
+function displayAuthUser(user) {
+  const target = document.getElementById("anisa-auth-current");
+  const logout = document.getElementById("anisa-logout-btn");
+  if (!target) return;
+  if (user) {
+    const displayName = user.user_metadata?.full_name || user.email || "ANISA User";
+    target.textContent = "Seenteetta: " + displayName;
+    if (logout) logout.hidden = false;
+  } else {
+    target.textContent = "Amma Guest dha. Account uumi yookaan Login godhi.";
+    if (logout) logout.hidden = true;
+  }
+}
+
+async function initAnisaAuth() {
+  addAuthStyles();
+  buildAuthPanel();
+  try {
+    const configResponse = await fetch("/api/config", {cache:"no-store"});
+    if (!configResponse.ok) throw new Error("Server config hin argamne.");
+    const config = await configResponse.json();
+    if (!config.supabase_url || !config.supabase_anon_key) {
+      throw new Error("SUPABASE_URL fi SUPABASE_ANON_KEY .env keessa guutuu isaanii mirkaneessi.");
+    }
+    await loadSupabaseLibrary();
+    supabaseClient = window.supabase.createClient(config.supabase_url, config.supabase_anon_key);
+    authReady = true;
+
+    const {data:{session}, error} = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    displayAuthUser(session?.user || null);
+
+    supabaseClient.auth.onAuthStateChange((_event, newSession) => {
+      displayAuthUser(newSession?.user || null);
+    });
+
+    document.getElementById("anisa-signup-btn")?.addEventListener("click", async () => {
+      const name = document.getElementById("anisa-signup-name").value.trim();
+      const email = document.getElementById("anisa-signup-email").value.trim();
+      const password = document.getElementById("anisa-signup-password").value;
+      if (!name || !email || password.length < 6) {
+        authMessage("Maqaa, email fi password yoo xiqqaate qubee 6 qabu guuti.", true);
+        return;
+      }
+      const button = document.getElementById("anisa-signup-btn");
+      button.disabled = true;
+      try {
+        const {data, error} = await supabaseClient.auth.signUp({
+          email, password, options:{data:{full_name:name}}
+        });
+        if (error) throw error;
+        if (data.session) {
+          authMessage("Account uumameera! Baga nagaan dhuftan.");
+        } else {
+          authMessage("Account uumameera. Email kee ilaali; link mirkaneessaa yoo dhufe cuqaasi.");
+        }
+      } catch (error) {
+        authMessage(error.message || "Register hin milkoofne.", true);
+      } finally { button.disabled = false; }
+    });
+
+    document.getElementById("anisa-login-btn")?.addEventListener("click", async () => {
+      const email = document.getElementById("anisa-login-email").value.trim();
+      const password = document.getElementById("anisa-login-password").value;
+      if (!email || !password) { authMessage("Email fi password guuti.", true); return; }
+      const button = document.getElementById("anisa-login-btn");
+      button.disabled = true;
+      try {
+        const {error} = await supabaseClient.auth.signInWithPassword({email, password});
+        if (error) throw error;
+        authMessage("Login milkaa'eera. Baga nagaan dhuftan!");
+      } catch (error) {
+        authMessage(error.message || "Login hin milkoofne.", true);
+      } finally { button.disabled = false; }
+    });
+
+    document.getElementById("anisa-logout-btn")?.addEventListener("click", async () => {
+      try {
+        const {error} = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        authMessage("Logout milkaa'eera.");
+      } catch (error) {
+        authMessage(error.message || "Logout hin milkoofne.", true);
+      }
+    });
+  } catch (error) {
+    const target = document.getElementById("anisa-auth-current");
+    if (target) target.textContent = error.message || "Supabase connection error.";
+    authMessage("Qindaa'ina Supabase, internetii fi .env ilaali.", true);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initAnisaAuth);
+if (document.readyState !== "loading") initAnisaAuth();
+
