@@ -1,18 +1,168 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="om">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#26105f">
-  <meta name="description" content="ANISA AI - Your intelligent Afaan Oromoo AI assistant">
-  <title>ANISA AI | Your Intelligent Assistant</title>
+  <meta name="description" content="ANISA AI - Gargaaraa AI Afaan Oromoo">
+  <title>ANISA AI 4.0 | Your Intelligent Assistant</title>
 
   <link rel="manifest" href="/static/manifest.json">
   <link rel="stylesheet" href="/static/style.css">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+
+    #auth-modal,
+    #profile-details {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #auth-modal[hidden],
+    #profile-details[hidden] {
+      display: none !important;
+    }
+
+    #auth-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 8, 35, .75);
+    }
+
+    .auth-card,
+    .profile-card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      border-radius: 18px;
+      background: white;
+      color: #20163a;
+    }
+
+    .auth-card input,
+    #friend-search {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      margin: 7px 0 15px;
+      border: 1px solid #ddd;
+      border-radius: 9px;
+    }
+
+    .auth-card label {
+      display: block;
+      font-weight: 600;
+    }
+
+    #auth-submit,
+    #auth-logout {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    #profile-details {
+      background: rgba(15, 8, 35, .75);
+    }
+
+    .profile-card {
+      text-align: center;
+    }
+
+    #profile-avatar {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 50%;
+      margin: 15px auto;
+      display: block;
+      background: #eee;
+    }
+
+    #profile-close,
+    #auth-close {
+      position: absolute;
+      right: 14px;
+      top: 10px;
+      border: 0;
+      background: transparent;
+      font-size: 27px;
+      cursor: pointer;
+    }
+
+    #image-preview {
+      position: relative;
+      width: fit-content;
+      margin-bottom: 10px;
+    }
+
+    #selected-image {
+      max-width: 180px;
+      max-height: 140px;
+      object-fit: cover;
+      border-radius: 10px;
+    }
+
+    #remove-image {
+      position: absolute;
+      right: -8px;
+      top: -8px;
+      border: 0;
+      border-radius: 50%;
+      width: 25px;
+      height: 25px;
+      cursor: pointer;
+    }
+
+    #short-preview video {
+      max-width: 100%;
+      max-height: 500px;
+      border-radius: 12px;
+    }
+
+    .auth-switch-text {
+      cursor: pointer;
+      text-align: center;
+    }
+
+    #auth-switch {
+      color: #5423a5;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .social-user {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .social-user button {
+      cursor: pointer;
+    }
+  </style>
 </head>
 
 <body>
@@ -47,14 +197,19 @@
     <div class="sidebar-bottom">
       <div class="sidebar-label">ACCOUNT</div>
 
-      <button class="nav-item" id="auth-open"><span>⇥</span> Login / Register</button>
-      <button class="nav-item" id="profile-open"><span>◉</span> My Profile</button>
+      <button class="nav-item" id="auth-open" type="button">
+        <span>⇥</span> Login / Register
+      </button>
+
+      <button class="nav-item" id="profile-open" type="button">
+        <span>◉</span> My Profile
+      </button>
 
       <div class="sidebar-footer">
         <div class="footer-logo">A</div>
         <div>
           <strong>ANISA AI</strong>
-          <small>Version 3.0</small>
+          <small>Version 4.0</small>
         </div>
       </div>
     </div>
@@ -66,7 +221,7 @@
 
     <header class="topbar">
       <div class="topbar-left">
-        <button id="mobile-menu" class="icon-button" aria-label="Open menu">☰</button>
+        <button id="mobile-menu" class="icon-button" type="button" aria-label="Open menu">☰</button>
         <div>
           <h2 id="page-name">Home</h2>
           <small>Your intelligent digital companion</small>
@@ -75,9 +230,9 @@
 
       <div class="topbar-right">
         <select id="language" aria-label="Select language">
-          <option value="om">Afaan Oromoo</option>
+          <option value="om" selected>Afaan Oromoo</option>
           <option value="am">Amharic</option>
-          <option value="en" selected>English</option>
+          <option value="en">English</option>
           <option value="sw">Swahili</option>
           <option value="ti">Tigrinya</option>
           <option value="ar">Arabic</option>
@@ -91,15 +246,15 @@
 
     <div class="content-area">
 
-      <!-- HOME PAGE -->
+      <!-- HOME -->
       <section class="page active" id="page-home">
 
         <div class="welcome-banner">
           <div class="welcome-content">
             <span class="eyebrow">WELCOME TO YOUR AI WORLD</span>
             <h1>Meet Your Intelligent Assistant.</h1>
-            <p>Think, create, learn and explore with ANISA AI. Your digital world starts here.</p>
-            <button class="primary-button" data-page="ai">Start Chatting →</button>
+            <p>Think, create, learn and explore with ANISA AI.</p>
+            <button class="primary-button" type="button" data-page="ai">Start Chatting →</button>
           </div>
 
           <div class="welcome-art">
@@ -177,12 +332,12 @@
         <div class="home-bottom">
           <h2>Ready to get started?</h2>
           <p>Ask ANISA AI anything and start exploring.</p>
-          <button class="primary-button" data-page="ai">Open ANISA AI →</button>
+          <button class="primary-button" type="button" data-page="ai">Open ANISA AI →</button>
         </div>
 
       </section>
 
-      <!-- AI CHAT PAGE -->
+      <!-- AI CHAT -->
       <section class="page" id="page-ai">
 
         <div class="chat-layout">
@@ -232,7 +387,12 @@
 
               <form id="chat-form" class="composer">
 
-                <textarea id="message" rows="1" placeholder="Message ANISA AI..." required></textarea>
+                <!-- required removed: image-only messages must be allowed -->
+                <textarea
+                  id="message"
+                  rows="1"
+                  placeholder="Message ANISA AI..."
+                ></textarea>
 
                 <div class="composer-actions">
                   <div class="composer-tools">
@@ -260,7 +420,7 @@
 
       </section>
 
-      <!-- SHORTS PAGE -->
+      <!-- SHORTS -->
       <section class="page" id="page-shorts">
 
         <div class="section-heading">
@@ -282,7 +442,7 @@
 
       </section>
 
-      <!-- TV PAGE -->
+      <!-- TV -->
       <section class="page" id="page-tv">
         <div class="page-hero">
           <div class="feature-icon blue">▣</div>
@@ -297,7 +457,7 @@
         </div>
       </section>
 
-      <!-- SOCIAL PAGE / FRIENDS SYSTEM -->
+      <!-- SOCIAL -->
       <section class="page" id="page-social">
 
         <div class="section-heading">
@@ -339,7 +499,7 @@
 
       </section>
 
-      <!-- LEARN PAGE -->
+      <!-- LEARN -->
       <section class="page" id="page-learn">
 
         <div class="page-hero">
@@ -364,7 +524,7 @@
 
       </section>
 
-      <!-- MARKET PAGE -->
+      <!-- MARKET -->
       <section class="page" id="page-market">
         <div class="page-hero">
           <div class="feature-icon orange">◇</div>
@@ -379,7 +539,7 @@
         </div>
       </section>
 
-      <!-- WALLET PAGE -->
+      <!-- WALLET -->
       <section class="page" id="page-wallet">
         <div class="page-hero">
           <div class="feature-icon blue">▰</div>
@@ -394,7 +554,7 @@
         </div>
       </section>
 
-      <!-- GAMES PAGE -->
+      <!-- GAMES -->
       <section class="page" id="page-games">
         <div class="page-hero">
           <div class="feature-icon purple">♧</div>
@@ -451,7 +611,7 @@
 
       <button type="submit" id="auth-submit">Login</button>
 
-      <p id="auth-message"></p>
+      <p id="auth-message" role="status" aria-live="polite"></p>
 
     </form>
 
@@ -466,7 +626,7 @@
 <div id="profile-details" hidden>
   <div class="profile-card">
 
-    <button id="profile-close" type="button">×</button>
+    <button id="profile-close" type="button" aria-label="Close">×</button>
 
     <img id="profile-avatar" src="" alt="Profile picture">
 
