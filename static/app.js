@@ -2166,7 +2166,84 @@ if (document.readyState === "loading") {
     if(error)throw error;
   }
 
-  async function createSocialPost(caption,file) {
+  async function createSocialPost(caption, file) {
+  if (!requireUser()) return false;
+
+  if (!caption && !file) {
+    msg("Barreeffama ykn suuraa/viidiyoo filadhu.", "error");
+    return false;
+  }
+
+  try {
+    let media_url = null;
+    let media_type = null;
+
+    if (file) {
+      const isImage = file.type.startsWith("image/");
+      const isVideo = file.type.startsWith("video/");
+
+      if (!isImage && !isVideo) {
+        throw new Error("Suuraa ykn viidiyoo qofa olchuu dandeessa.");
+      }
+
+      if (file.size > 50 * 1024 * 1024) {
+        throw new Error("Faayilli 50MB ol ta'uu hin qabu.");
+      }
+
+      if (isVideo) {
+        const videoURL = URL.createObjectURL(file);
+        const video = document.createElement("video");
+
+        try {
+          video.preload = "metadata";
+          video.src = videoURL;
+
+          await new Promise((resolve, reject) => {
+            video.onloadedmetadata = resolve;
+            video.onerror = () =>
+              reject(new Error("Video dubbisuu hin dandeenye."));
+          });
+
+          if (!Number.isFinite(video.duration) || video.duration <= 0) {
+            throw new Error("Dheerina video mirkaneessuu hin dandeenye.");
+          }
+
+          if (video.duration > 15) {
+            throw new Error("Video sekondii 15 caaluu hin qabu.");
+          }
+        } finally {
+          URL.revokeObjectURL(videoURL);
+        }
+      }
+
+      media_url = await uploadMedia("posts", file, "post");
+      media_type = isVideo ? "video" : "image";
+    }
+
+    const { error } = await supabaseClient
+      .from("posts")
+      .insert({
+        user_id: currentUser.id,
+        caption: caption,
+        media_url: media_url,
+        media_type: media_type
+      });
+
+    if (error) throw error;
+
+    msg("Post kee maxxanfameera!", "success");
+
+    await renderSocialFeed();
+    await renderMyProfile();
+
+    return true;
+
+  } catch (err) {
+    console.error("Create post error:", err);
+    msg(err.message || "Post maxxansuu hin dandeenye.", "error");
+    return false;
+  }
+}(caption, file) {   if (!requireUser()) return false;    if (!caption && !file) {     msg("Barreeffama ykn suuraa/viidiyoo filadhu.", "error");     return false;   }    try {     let media_url = null;     let media_type = null;      if (file) {       const isImage = file.type.startsWith("image/");       const isVideo = file.type.startsWith("video/");        if (!isImage && !isVideo) {         throw new Error("Suuraa ykn viidiyoo qofa olchuu dandeessa.");       }        if (file.size > 50 * 1024 * 1024) {         throw new Error("Faayilli 50MB ol ta'uu hin qabu.");       }        if (isVideo) {         const videoURL = URL.createObjectURL(file);         const video = document.createElement("video");          try {           video.preload = "metadata";           video.src = videoURL;            await new Promise((resolve, reject) => {             video.onloadedmetadata = resolve;             video.onerror = () =>               reject(new Error("Video dubbisuu hin dandeenye."));           });            if (!Number.isFinite(video.duration) || video.duration <= 0) {             throw new Error("Dheerina video mirkaneessuu hin dandeenye.");           }            if (video.duration > 15) {             throw new Error("Video sekondii 15 caaluu hin qabu.");           }         } finally {           URL.revokeObjectURL(videoURL);         }       }        media_url = await uploadMedia("posts", file, "post");       media_type = isVideo ? "video" : "image";     }      const { error } = await supabaseClient       .from("posts")       .insert({         user_id: currentUser.id,         caption: caption,         media_url: media_url,         media_type: media_type       });      if (error) throw error;      msg("Post kee maxxanfameera!", "success");      await renderSocialFeed();     await renderMyProfile();      return true;    } catch (err) {     console.error("Create post error:", err);     msg(err.message || "Post maxxansuu hin dandeenye.", "error");     return false;   } }(caption,file) {
     if(!requireUser())return;
     if(!caption&&!file){msg("Barreeffama ykn suuraa/viidiyoo filadhu.","error");return;}
     try{
