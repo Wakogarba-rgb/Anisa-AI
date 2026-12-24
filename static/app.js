@@ -1,5 +1,5 @@
 /* =========================================================
-   ANISA AI — Chat + Supabase Register / Login / Logout
+   ANISA AI — Chat + Supabase Auth + Persistent Chat History
    ========================================================= */
 
 const pages = [...document.querySelectorAll(".page")];
@@ -22,139 +22,199 @@ document.querySelectorAll("[data-page]").forEach(button => {
 });
 document.getElementById("mobile-menu")?.addEventListener("click", () => sidebar?.classList.toggle("open"));
 
-
-/* ---------- ANISA AI CHAT + MEMORY ---------- */
-
+/* ---------- ANISA AI CHAT + CHAT HISTORY ---------- */
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message");
 const chat = document.getElementById("chat");
 const send = document.getElementById("send");
 const intro = document.getElementById("intro");
 const language = document.getElementById("language");
+const history = [];
 
-const MEMORY_KEY = "anisa_ai_chat_history";
-let history = [];
-
-try {
-  history = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
-  if (!Array.isArray(history)) history = [];
-} catch {
-  history = [];
-}
-
-function saveHistory() {
-  localStorage.setItem(
-    MEMORY_KEY,
-    JSON.stringify(history.slice(-40))
-  );
-}
+let supabaseClient = null;
+let authReady = false;
+let currentUser = null;
+let currentConversationId = null;
+let historyPanel = null;
+let historyList = null;
+let historyStatus = null;
+let saveTimer = null;
 
 function addMessage(role, content) {
   if (!chat) return;
-
   const div = document.createElement("div");
   div.className = "msg " + role;
   div.textContent = content;
-
   chat.appendChild(div);
-  div.scrollIntoView({
-    behavior: "smooth",
-    block: "end"
+  div.scrollIntoView({behavior:"smooth", block:"end"});
+}
+
+function renderMessages(messages) {
+  if (!chat) return;
+  chat.innerHTML = "";
+  messages.forEach(item => {
+    if (item && (item.role === "user" || item.role === "assistant")) {
+      addMessage(item.role === "assistant" ? "ai" : "user", String(item.content || ""));
+    }
+  });
+  if (intro) intro.style.display = messages.length ? "none" : "";
+}
+
+function setHistoryStatus(message, isError=false) {
+  if (!historyStatus) return;
+  historyStatus.textContent = message;
+  historyStatus.style.color = isError ? "#9b1c1c" : "#625879";
+}
+
+function buildChatHistoryPanel() {
+  const page = document.getElementById("page-ai");
+  const chatPanel = page?.querySelector(".chat-panel");
+  if (!chatPanel || document.getElementById("anisa-chat-history")) return;
+
+  const style = document.createElement("style");
+  style.id = "anisa-chat-history-styles";
+  style.textContent = `
+    #anisa-chat-history{margin:0 0 14px;padding:14px;border:1px solid #e5def7;border-radius:14px;background:#fff}
+    #anisa-chat-history .history-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    #anisa-chat-history h3{margin:0;color:#26105f;font-size:16px}
+    #anisa-chat-history button{border:0;border-radius:9px;padding:9px 12px;cursor:pointer;font:inherit;font-weight:650}
+    #anisa-new-chat{background:#5c35bd;color:#fff}
+    #anisa-history-list{display:grid;gap:7px;margin-top:10px}
+    #anisa-history-list button{background:#f5f2fb;color:#34215e;text-align:left;overflow-wrap:anywhere}
+    #anisa-history-list button:hover{background:#ebe4fa}
+    #anisa-history-status{font-size:12px;margin-top:8px}
+  `;
+  document.head.appendChild(style);
+
+  historyPanel = document.createElement("section");
+  historyPanel.id = "anisa-chat-history";
+  historyPanel.innerHTML = `
+    <div class="history-top">
+      <h3>Chat History</h3>
+      <button id="anisa-new-chat" type="button">+ New Chat</button>
+    </div>
+    <div id="anisa-history-status" aria-live="polite">Login godhi; haasa'aan kee ni kuufama.</div>
+    <div id="anisa-history-list"></div>
+  `;
+  chatPanel.insertBefore(historyPanel, chatPanel.firstChild);
+  historyList = historyPanel.querySelector("#anisa-history-list");
+  historyStatus = historyPanel.querySelector("#anisa-history-status");
+
+  historyPanel.querySelector("#anisa-new-chat").addEventListener("click", () => {
+    history.splice(0, history.length);
+    currentConversationId = null;
+    if (chat) chat.innerHTML = "";
+    if (intro) intro.style.display = "";
+    setHistoryStatus(currentUser ? "Haasa'aa haaraa jalqabde. Ergaa kee ergi." : "Guest mode: haasa'aan kun yeroo kana qofa tura.");
+    input?.focus();
   });
 }
 
-function restoreHistory() {
-  if (!history.length) return;
+async function loadChatHistory() {
+  if (!supabaseClient || !currentUser || !historyList) return;
+  historyList.innerHTML = "";
+  setHistoryStatus("Chat History fe'amaa jira...");
+  const {data, error} = await supabaseClient
+    .from("chat_history")
+    .select("id,title,messages,updated_at")
+    .eq("user_id", currentUser.id)
+    .order("updated_at", {ascending:false})
+    .limit(30);
 
-  if (intro) intro.style.display = "none";
+  if (error) {
+    setHistoryStatus("Chat History fe'uun hin milkoofne: " + error.message, true);
+    return;
+  }
 
-  history.forEach(item => {
-    if (item && item.role && item.content) {
-      addMessage(
-        item.role === "assistant" ? "ai" : "user",
-        item.content
-      );
-    }
+  if (!data || data.length === 0) {
+    setHistoryStatus("Ammaaf haasaan duraanii hin jiru. Haasaa haaraa jalqabi.");
+    return;
+  }
+
+  setHistoryStatus("Haasa'aa kee " + data.length + " argame.");
+  data.forEach(item => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.title || "Haasaa haaraa";
+    button.title = "Haasaa kana banuuf cuqaasi";
+    button.addEventListener("click", () => {
+      currentConversationId = item.id;
+      const messages = Array.isArray(item.messages) ? item.messages : [];
+      history.splice(0, history.length, ...messages);
+      renderMessages(history);
+      setHistoryStatus("Haasaa duraanii banteetta.");
+    });
+    historyList.appendChild(button);
   });
 }
 
-restoreHistory();
+async function saveChatHistory() {
+  if (!supabaseClient || !currentUser || history.length === 0) {
+    if (!currentUser) setHistoryStatus("Kuusuuf Login godhi. Guest mode keessatti haasa'aan hin kuufamu.");
+    return;
+  }
 
-document.querySelectorAll(".suggestion").forEach(button => {
-  button.addEventListener("click", () => {
-    if (input) {
-      input.value = button.textContent;
-      input.focus();
-    }
-  });
-});
+  const firstUserMessage = history.find(item => item.role === "user")?.content || "Haasaa haaraa";
+  const title = String(firstUserMessage).replace(/\s+/g, " ").slice(0, 65);
+  const messages = history.map(item => ({role:item.role, content:item.content}));
+  const now = new Date().toISOString();
+
+  let result;
+  if (currentConversationId) {
+    result = await supabaseClient
+      .from("chat_history")
+      .update({title, messages, updated_at:now})
+      .eq("id", currentConversationId)
+      .eq("user_id", currentUser.id);
+  } else {
+    result = await supabaseClient
+      .from("chat_history")
+      .insert({user_id:currentUser.id, title, messages, updated_at:now})
+      .select("id")
+      .single();
+    if (!result.error && result.data) currentConversationId = result.data.id;
+  }
+
+  if (result.error) {
+    setHistoryStatus("Haasaa kuusuun hin milkoofne: " + result.error.message, true);
+    return;
+  }
+  setHistoryStatus("Haasaan kee Supabase keessatti kuufameera.");
+  await loadChatHistory();
+}
+
+document.querySelectorAll(".suggestion").forEach(button => button.addEventListener("click", () => {
+  if (input) { input.value = button.textContent; input.focus(); }
+}));
 
 form?.addEventListener("submit", async event => {
   event.preventDefault();
-
   const message = input?.value.trim();
   if (!message) return;
-
   if (intro) intro.style.display = "none";
-
   addMessage("user", message);
-
-  history.push({
-    role: "user",
-    content: message
-  });
-
-  saveHistory();
+  history.push({role:"user", content:message});
   input.value = "";
-
-  if (send) {
-    send.disabled = true;
-    send.textContent = "...";
-  }
-
+  if (send) { send.disabled = true; send.textContent = "..."; }
   try {
     const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message,
-        language: language?.value || "auto",
-        history: history.slice(0, -1).slice(-8)
-      })
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message, language:language?.value || "auto", history:history.slice(0,-1)})
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.error || "ANISA AI yeroo ammaa hin hojjenne."
-      );
-    }
-
+    if (!response.ok) throw new Error(data.error || "Tajaajilli yeroo ammaa hin hojjenne.");
     addMessage("ai", data.answer);
-
-    history.push({
-      role: "assistant",
-      content: data.answer
-    });
-
-    saveHistory();
-
-  } catch (error) {
+    history.push({role:"assistant", content:data.answer});
+    await saveChatHistory();
+  } catch(error) {
     addMessage("ai", "Dhiifama: " + error.message);
-
+    history.pop();
   } finally {
-    if (send) {
-      send.disabled = false;
-      send.textContent = "Ergi ↑";
-    }
-
+    if (send) { send.disabled = false; send.textContent = "Ergi ↑"; }
     input?.focus();
   }
 });
-
 
 /* ---------- VIDEO LOCAL PREVIEW (upload will be next stage) ---------- */
 const videoInput = document.getElementById("short-file");
@@ -178,9 +238,6 @@ videoInput?.addEventListener("change", () => {
 window.addEventListener("beforeunload", () => objectUrls.forEach(URL.revokeObjectURL));
 
 /* ---------- SUPABASE AUTH ---------- */
-let supabaseClient = null;
-let authReady = false;
-
 function loadSupabaseLibrary() {
   return new Promise((resolve, reject) => {
     if (window.supabase?.createClient) return resolve();
@@ -261,20 +318,38 @@ function authMessage(message, isError=false) {
 function displayAuthUser(user) {
   const target = document.getElementById("anisa-auth-current");
   const logout = document.getElementById("anisa-logout-btn");
-  if (!target) return;
-  if (user) {
-    const displayName = user.user_metadata?.full_name || user.email || "ANISA User";
-    target.textContent = "Seenteetta: " + displayName;
-    if (logout) logout.hidden = false;
+  if (target) {
+    if (user) {
+      const displayName = user.user_metadata?.full_name || user.email || "ANISA User";
+      target.textContent = "Seenteetta: " + displayName;
+    } else {
+      target.textContent = "Amma Guest dha. Account uumi yookaan Login godhi.";
+    }
+  }
+  if (logout) logout.hidden = !user;
+}
+
+async function handleAuthSession(user) {
+  currentUser = user || null;
+  currentConversationId = null;
+  history.splice(0, history.length);
+  if (chat) chat.innerHTML = "";
+  if (intro) intro.style.display = "";
+  displayAuthUser(currentUser);
+  if (currentUser) {
+    await loadChatHistory();
+    setHistoryStatus("Login gooteetta. Haasaa duraanii keessaa filadhu yookaan New Chat jalqabi.");
   } else {
-    target.textContent = "Amma Guest dha. Account uumi yookaan Login godhi.";
-    if (logout) logout.hidden = true;
+    if (historyList) historyList.innerHTML = "";
+    setHistoryStatus("Guest mode: haasa'aan kee Supabase keessatti hin kuufamu.");
   }
 }
 
 async function initAnisaAuth() {
   addAuthStyles();
   buildAuthPanel();
+  buildChatHistoryPanel();
+  if (authReady) return;
   try {
     const configResponse = await fetch("/api/config", {cache:"no-store"});
     if (!configResponse.ok) throw new Error("Server config hin argamne.");
@@ -288,10 +363,11 @@ async function initAnisaAuth() {
 
     const {data:{session}, error} = await supabaseClient.auth.getSession();
     if (error) throw error;
-    displayAuthUser(session?.user || null);
+    await handleAuthSession(session?.user || null);
 
     supabaseClient.auth.onAuthStateChange((_event, newSession) => {
-      displayAuthUser(newSession?.user || null);
+      // Defer Supabase data calls until after the auth callback completes.
+      setTimeout(() => { handleAuthSession(newSession?.user || null); }, 0);
     });
 
     document.getElementById("anisa-signup-btn")?.addEventListener("click", async () => {
@@ -347,9 +423,9 @@ async function initAnisaAuth() {
     const target = document.getElementById("anisa-auth-current");
     if (target) target.textContent = error.message || "Supabase connection error.";
     authMessage("Qindaa'ina Supabase, internetii fi .env ilaali.", true);
+    setHistoryStatus("Supabase hin qunnamne; Chat History hin hojjetu.", true);
   }
 }
 
 document.addEventListener("DOMContentLoaded", initAnisaAuth);
 if (document.readyState !== "loading") initAnisaAuth();
-
