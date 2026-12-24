@@ -22,54 +22,139 @@ document.querySelectorAll("[data-page]").forEach(button => {
 });
 document.getElementById("mobile-menu")?.addEventListener("click", () => sidebar?.classList.toggle("open"));
 
-/* ---------- ANISA AI CHAT ---------- */
+
+/* ---------- ANISA AI CHAT + MEMORY ---------- */
+
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message");
 const chat = document.getElementById("chat");
 const send = document.getElementById("send");
 const intro = document.getElementById("intro");
 const language = document.getElementById("language");
-const history = [];
+
+const MEMORY_KEY = "anisa_ai_chat_history";
+let history = [];
+
+try {
+  history = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
+  if (!Array.isArray(history)) history = [];
+} catch {
+  history = [];
+}
+
+function saveHistory() {
+  localStorage.setItem(
+    MEMORY_KEY,
+    JSON.stringify(history.slice(-40))
+  );
+}
 
 function addMessage(role, content) {
   if (!chat) return;
+
   const div = document.createElement("div");
   div.className = "msg " + role;
   div.textContent = content;
+
   chat.appendChild(div);
-  div.scrollIntoView({behavior:"smooth", block:"end"});
+  div.scrollIntoView({
+    behavior: "smooth",
+    block: "end"
+  });
 }
-document.querySelectorAll(".suggestion").forEach(button => button.addEventListener("click", () => {
-  if (input) { input.value = button.textContent; input.focus(); }
-}));
+
+function restoreHistory() {
+  if (!history.length) return;
+
+  if (intro) intro.style.display = "none";
+
+  history.forEach(item => {
+    if (item && item.role && item.content) {
+      addMessage(
+        item.role === "assistant" ? "ai" : "user",
+        item.content
+      );
+    }
+  });
+}
+
+restoreHistory();
+
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => {
+    if (input) {
+      input.value = button.textContent;
+      input.focus();
+    }
+  });
+});
 
 form?.addEventListener("submit", async event => {
   event.preventDefault();
+
   const message = input?.value.trim();
   if (!message) return;
+
   if (intro) intro.style.display = "none";
+
   addMessage("user", message);
-  history.push({role:"user", content:message});
+
+  history.push({
+    role: "user",
+    content: message
+  });
+
+  saveHistory();
   input.value = "";
-  if (send) { send.disabled = true; send.textContent = "..."; }
+
+  if (send) {
+    send.disabled = true;
+    send.textContent = "...";
+  }
+
   try {
     const response = await fetch("/api/chat", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message, language:language?.value || "auto", history:history.slice(0,-1)})
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message,
+        language: language?.value || "auto",
+        history: history.slice(0, -1).slice(-8)
+      })
     });
+
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Tajaajilli yeroo ammaa hin hojjenne.");
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "ANISA AI yeroo ammaa hin hojjenne."
+      );
+    }
+
     addMessage("ai", data.answer);
-    history.push({role:"assistant", content:data.answer});
-  } catch(error) {
+
+    history.push({
+      role: "assistant",
+      content: data.answer
+    });
+
+    saveHistory();
+
+  } catch (error) {
     addMessage("ai", "Dhiifama: " + error.message);
-    history.pop();
+
   } finally {
-    if (send) { send.disabled = false; send.textContent = "Ergi ↑"; }
+    if (send) {
+      send.disabled = false;
+      send.textContent = "Ergi ↑";
+    }
+
     input?.focus();
   }
 });
+
 
 /* ---------- VIDEO LOCAL PREVIEW (upload will be next stage) ---------- */
 const videoInput = document.getElementById("short-file");
